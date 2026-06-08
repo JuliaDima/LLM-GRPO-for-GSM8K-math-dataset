@@ -19,6 +19,7 @@
 set -euo pipefail
 
 REPO_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
+echo "==> Bootstrapping tunix venv for repo at $REPO_DIR"
 VENV=${VENV:-$HOME/venvs/tunix}
 
 echo "==> Locating python3.12"
