@@ -200,8 +200,8 @@ The remote is HTTPS, so pushes need credentials. Setup:
 
 1. **Per-repo git identity** (avoid `--global` on a shared VM):
    ```bash
-   git config user.name "borisbolliet"
-   git config user.email "boris.bolliet@gmail.com"
+   git config user.name "name"
+   git config user.email "email"
    ```
 
 2. **GitHub personal access token** — create one at
