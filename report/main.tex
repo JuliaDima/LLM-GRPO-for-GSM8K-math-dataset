@@ -94,9 +94,12 @@ but mathematically vacuous responses.
 \includegraphics[width=0.95\linewidth]{training_curves.png}
 \caption{Baseline training curves. Top panel shows mean reward $\bar r$ (blue) and the
 \texttt{check\_answer} component (orange), both smoothed with a 50-step rolling average.
-Bottom panel shows $\KL(\pi_\theta\|\pi_{\mathrm{ref}})$ over training.
-Mean reward peaks near 2.5 at step 97 then stabilises around 0.5,
-while $\KL$ reaches 1.63 at the final step.}
+Bottom panel shows train KL (solid red) and eval KL (dashed purple), both
+$\KL(\pi_\theta\|\pi_{\mathrm{ref}})$, over training.
+Mean reward peaks near 2.5 at step 97 then stabilises around 0.5.
+Train KL reaches 1.63 and eval KL reaches 0.86 at the final step;
+the gap reflects that the policy drifts further from the reference on the
+training prompts it is updated on than on held-out prompts.}
 \label{fig:baseline-curves}
 \end{figure}
 
