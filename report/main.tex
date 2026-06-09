@@ -25,7 +25,8 @@
 
 \newcommand{\todo}[1]{\textcolor{red!70!black}{\textbf{TODO:} #1}}
 \newcommand{\repo}{\href{https://gitlab.com/REPLACE/REPLACE}{GitLab repository}}
-\newcommand{\wandb}{\href{https://wandb.ai/REPLACE/REPLACE}{W\&B dashboard}}
+\newcommand{\wandb}{\href{https://wandb.ai/juliadima23-none/tunix?nw=nwuserjuliadima23}{W\&B dashboard}}
+\newcommand{\tblogs}{\href{https://gitlab.com/REPLACE/REPLACE/-/tree/main/logs/tensorboard}{TensorBoard logs}}
 \newcommand{\cmbcommit}{\href{https://github.com/borisbolliet/cmbagent_lg/tree/adaptive-planning}{cmbagent\_lg adaptive-planning branch}}
 \newcommand{\E}{\mathbb{E}}
 \newcommand{\Var}{\operatorname{Var}}
@@ -44,7 +45,8 @@
 \begin{tabular}{ll}
 \toprule
 Part I code repository & \repo \\
-Training/evaluation logs & \wandb \\
+W\&B training logs & \wandb \\
+TensorBoard logs (in repo) & \tblogs \\
 Part II implementation studied & \cmbcommit \\
 \bottomrule
 \end{tabular}
@@ -59,7 +61,7 @@ This report is individual. Sections I.1--I.3 discuss jointly owned runs, but the
 \todo{Keep Sections I.1--I.3 together within 3 pages.}
 
 \paragraph{Run details.}
-The baseline was run from commit \texttt{ecd7dfc} using the default configuration in \texttt{scripts/config.py}, with three working-tree patches applied (see Baseline patches below). Training ran on a Google Cloud TPU v6e-1 (single chip), took approximately \textbf{5 h 39 min} (2026-06-08 15:19 UTC to 20:58 UTC), and completed \textbf{3\,364 GRPO steps}. Checkpoints were saved every 500 steps with the final checkpoint at step 3364.
+The baseline was run from commit \texttt{ecd7dfc} using the default configuration in \texttt{scripts/config.py}, with three working-tree patches applied (see Baseline patches below). Training ran on a Google Cloud TPU v6e-1 (single chip), took approximately \textbf{5 h 39 min} (2026-06-08 15:19 UTC to 20:58 UTC), and completed \textbf{3\,364 GRPO steps}. Checkpoints were saved every 500 steps with the final checkpoint at step 3364. Full training metrics are available on the \wandb{} and as raw TensorBoard event files in \tblogs{} (\texttt{logs/tensorboard/}, commit \texttt{f137207}).
 
 Evaluation used the official GSM8K \textbf{test split} (64 examples from \texttt{TEST\_DATA\_DIR}), shuffled with \texttt{seed=42} as set in \texttt{data.py}, and decoded greedily (\texttt{--preset greedy}, temperature $= 0$, top-$k = 1$), making all results deterministic. The test split does not overlap with the training data as training used 90\% of the GSM8K train split (\texttt{TRAIN\_FRACTION = 0.9}).
 
