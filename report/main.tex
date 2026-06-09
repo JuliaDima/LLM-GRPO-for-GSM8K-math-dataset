@@ -1,0 +1,344 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[margin=2cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{amsmath,amssymb,mathtools,bm}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{subcaption}
+\usepackage{xcolor}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,shapes.geometric}
+\usepackage[
+  colorlinks=true,
+  linkcolor=blue!50!black,
+  citecolor=blue!50!black,
+  urlcolor=blue!50!black
+]{hyperref}
+
+\setlist[itemize]{leftmargin=*,topsep=2pt,itemsep=2pt}
+\setlist[enumerate]{leftmargin=*,topsep=2pt,itemsep=2pt}
+
+\newcommand{\todo}[1]{\textcolor{red!70!black}{\textbf{TODO:} #1}}
+\newcommand{\repo}{\href{https://gitlab.com/REPLACE/REPLACE}{GitLab repository}}
+\newcommand{\wandb}{\href{https://wandb.ai/REPLACE/REPLACE}{W\&B dashboard}}
+\newcommand{\cmbcommit}{\href{https://github.com/borisbolliet/cmbagent_lg/tree/adaptive-planning}{cmbagent\_lg adaptive-planning branch}}
+\newcommand{\E}{\mathbb{E}}
+\newcommand{\Var}{\operatorname{Var}}
+\newcommand{\Cov}{\operatorname{Cov}}
+\newcommand{\KL}{\operatorname{KL}}
+\emergencystretch=2em
+
+\title{Multi-Agent Systems and Agentic AI Practical Examination}
+\author{Elisabeta-Iulia (Julia) Dima \\ Team: aldimu \\ Team members: \todo{Names of team members}}
+\date{\today}
+
+\begin{document}
+\maketitle
+
+\begin{center}
+\begin{tabular}{ll}
+\toprule
+Part I code repository & \repo \\
+Training/evaluation logs & \wandb \\
+Part II implementation studied & \cmbcommit \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+\paragraph{Submission note.}
+This report is individual. Sections I.1--I.3 discuss jointly owned runs, but the write-up and interpretation are my own. All external resources are linked in the PDF.
+
+\section*{Part I --- GRPO Finetuning of Gemma 3}
+
+\subsection*{I.1 Reproducing the Baseline}
+\todo{Keep Sections I.1--I.3 together within 3 pages.}
+
+\paragraph{Run details.}
+The baseline was run from commit \texttt{ecd7dfc} using the default configuration in \texttt{scripts/config.py}, with three working-tree patches applied (see Baseline patches below). Training ran on a Google Cloud TPU v6e-1 (single chip), took approximately \textbf{5 h 39 min} (2026-06-08 15:19 UTC to 20:58 UTC), and completed \textbf{3\,364 GRPO steps}. Checkpoints were saved every 500 steps with the final checkpoint at step 3364.
+
+Evaluation used the official GSM8K \textbf{test split} (64 examples from \texttt{TEST\_DATA\_DIR}), shuffled with \texttt{seed=42} as set in \texttt{data.py}, and decoded greedily (\texttt{--preset greedy}, temperature $= 0$, top-$k = 1$), making all results deterministic. The test split does not overlap with the training data as training used 90\% of the GSM8K train split (\texttt{TRAIN\_FRACTION = 0.9}).
+
+\begin{table}[h]
+\centering
+\caption{Baseline evaluation on the GSM8K test split (64 examples, seed 42, greedy decoding).
+Partial accuracy counts answers within $\pm10\%$ of the gold value; format accuracy counts completions
+where the full \texttt{<reasoning>...<answer>...} template parses.}
+\label{tab:baseline}
+\begin{tabular}{lcccc}
+\toprule
+Model & Checkpoint & Accuracy & Partial acc. & Format acc. \\
+\midrule
+Base \texttt{google/gemma-3-1b-it} & none (no restore) & 45.31\% & 46.88\% & 1.56\% \\
+Baseline GRPO + LoRA              & step 3364          &  0.00\% &  0.00\% & 7.81\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The finetuned model scores 0\% accuracy despite the base model reaching 45.31\%. Format accuracy rose
+from 1.56\% to 7.81\%, confirming that the model learned to produce the output template but lost its
+mathematical reasoning. The format shaping rewards
+(\texttt{match\_format\_exactly} $+3.0$, \texttt{match\_format\_approximately} up to $+2.5$) dominated
+the correctness signal throughout training, as shown in Figure~\ref{fig:reward-breakdown}.
+The final \texttt{rewards/train/check\_answer} value is $-0.50$, meaning the model consistently
+outputs wrong numbers while format rewards converge near their maxima. Mean completion length
+also fell from 194 to 168 tokens, consistent with the model converging to short, template-conforming
+but mathematically vacuous responses.
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\linewidth]{training_curves.png}
+\caption{Baseline training curves. Top panel shows mean reward $\bar r$ (blue) and the
+\texttt{check\_answer} component (orange), both smoothed with a 50-step rolling average.
+Bottom panel shows $\KL(\pi_\theta\|\pi_{\mathrm{ref}})$ over training.
+Mean reward peaks near 2.5 at step 97 then stabilises around 0.5,
+while $\KL$ reaches 1.63 at the final step.}
+\label{fig:baseline-curves}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\includegraphics[width=0.95\linewidth]{reward_breakdown.png}
+\caption{Left panel shows each of the four reward components over training (80-step rolling average).
+Format rewards rise monotonically while \texttt{check\_answer} and \texttt{check\_numbers} both
+decline, suggesting the signature of reward hacking. Right panel shows mean completion length falling from
+roughly 194 to 168 tokens as the model converges to short, template-conforming outputs.}
+\label{fig:reward-breakdown}
+\end{figure}
+
+\paragraph{Baseline patches.}
+Three changes were required before the run:
+
+\begin{enumerate}
+  \item \textbf{\texttt{config.py} W\&B entity.} \texttt{WANDB\_ENTITY} was hardcoded to a specific
+  team name; \texttt{wandb.init} rejected it on a different account. The fix defaults
+  \texttt{WANDB\_ENTITY} to \texttt{None} and passes \texttt{entity} only when the environment
+  variable is set.
+
+  \item \textbf{\texttt{train.py} dotenv load order.} \texttt{load\_dotenv()} was called after
+  imports that already read \texttt{os.environ}, so \texttt{WANDB\_API\_KEY} and \texttt{HF\_TOKEN}
+  were absent when \texttt{login\_services()} ran. The fix calls
+  \texttt{load\_dotenv(\textasciitilde/.env)} then \texttt{load\_dotenv()} at module top-level.
+
+  \item \textbf{\texttt{evaluate.py} missing checkpoint restore flags.} The shipped script had no
+  \texttt{--no-restore}, \texttt{--step}, or \texttt{--ckpt-dir} flags. These were added mirroring
+  \texttt{chat.py}. The flag \texttt{--source kaggle} is also required for evaluation because the
+  installed protobuf version (7.34) is incompatible with the TFDS array-record metadata format
+  (\texttt{FieldDescriptor.label} was removed in protobuf $\geq 4$). Training was unaffected as
+  TFDS data was already cached before the version conflict arose.
+\end{enumerate}
+
+\subsection*{I.2 Understanding the Baseline}
+
+\paragraph{Policies.}
+\todo{Map $\pi_\theta$, $\pi_{\mathrm{old}}$, and $\pi_{\mathrm{ref}}$ to the LoRA setup. State which policy carries trainable parameters.}
+
+\paragraph{Group size and advantage estimator.}
+\todo{State the group size $K$ from \texttt{scripts/config.py}. Identify the advantage estimator used by Tunix and whether it is standard group-mean or leave-one-out.}
+
+\paragraph{Reward terms.}
+\todo{Identify shaping rewards and the true correctness reward in \texttt{scripts/rewards.py}. Explain what would happen early in training with only correctness reward, using within-group reward variance $\sigma_r$.}
+
+\paragraph{Clipped surrogate.}
+\todo{Locate the PPO-style clipped surrogate in Tunix. State how the clip range $\varepsilon$ maps to \texttt{scripts/config.py}, and note any per-token/per-sequence deviation from lecture notation.}
+
+\subsection*{I.3 Improving on the Baseline}
+
+\paragraph{Modification.}
+\todo{Describe the principled modification: algorithmic, reward, data/curriculum, or optimisation/capacity. State the theory-based prediction before showing results.}
+
+\paragraph{Controlled comparison.}
+All variants used the same \todo{data split}, evaluation seed(s), and \todo{compute budget / normalisation}. The only intended changed variable was \todo{changed variable}.
+
+\begin{table}[h]
+\centering
+\caption{Controlled comparison. Include uncertainty via a second seed or bootstrap confidence interval.}
+\label{tab:comparison}
+\begin{tabular}{lcccc}
+\toprule
+Run & Key change & Seed(s) & GSM8K accuracy & Uncertainty \\
+\midrule
+Base model & none & \todo{} & \todo{} & \todo{} \\
+Baseline GRPO & default & \todo{} & \todo{} & \todo{} \\
+Variant A & \todo{} & \todo{} & \todo{} & \todo{} \\
+Variant B & \todo{} & \todo{} & \todo{} & \todo{} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[h]
+\centering
+\fbox{\begin{minipage}[c][4cm][c]{0.85\linewidth}
+\centering
+\todo{Insert mean reward and KL curves for baseline and variants on shared axes.}
+\end{minipage}}
+\caption{Training curves for the baseline and variants.}
+\label{fig:variant-curves}
+\end{figure}
+
+\begin{figure}[h]
+\centering
+\fbox{\begin{minipage}[c][4cm][c]{0.85\linewidth}
+\centering
+\todo{Insert one diagnostic plot, e.g. advantage distribution, degenerate group fraction, response length, entropy, or KL versus accuracy.}
+\end{minipage}}
+\caption{Diagnostic plot for a known GRPO failure mode.}
+\label{fig:diagnostic}
+\end{figure}
+
+\paragraph{Discussion.}
+\todo{Connect empirical findings to lecture theory. Explicitly discuss whether the prediction was confirmed or contradicted, and diagnose negative results honestly.}
+
+\clearpage
+\section*{I.4 GRPO Theory}
+\todo{Theory answers have no page limit, but should be concise. Use numbered equations for anything referenced later.}
+
+\subsection*{Question 1}
+Fix $q$ and fixed responses $a_1,\ldots,a_K$. Let
+\begin{equation}
+  \bar r = \frac{1}{K}\sum_{i=1}^K r_i,
+  \qquad
+  \hat A_i = \frac{r_i-\bar r}{\sigma},
+  \qquad
+  X_i = h_i \hat A_i,
+  \qquad
+  \hat g = \frac{1}{K}\sum_{i=1}^K X_i .
+  \label{eq:q1-defs}
+\end{equation}
+
+\paragraph{(i)}
+\todo{Compute $\E[X_i]$ and $\E[\hat g]$. Explain why this zero expectation is an artefact of treating responses as fixed.}
+
+\paragraph{(ii)}
+\todo{Identify the shared random term and compute $\Cov(X_i,X_j)$ for $i\ne j$.}
+
+\paragraph{(iii)}
+\todo{Compute $\Var(\hat g)$, compare to the naive independent-sample estimate, and define $K_{\mathrm{eff}}$.}
+
+\subsection*{Question 2}
+The regularised update is
+\begin{equation}
+  \pi_{t+1}
+  =
+  \arg\max_{\pi}
+  \left\{
+    \E_{a\sim\pi}[A_t(a)]
+    -
+    \frac{1}{\eta}\KL(\pi\|\pi_t)
+  \right\}.
+  \label{eq:regularised-update}
+\end{equation}
+
+\paragraph{(i)}
+\todo{Derive the unique optimiser and explain $\eta$ as a step size.}
+
+\paragraph{(ii)}
+\todo{Show monotone improvement for exact advantages and identify one condition under which the guarantee fails for neural GRPO.}
+
+\paragraph{(iii)}
+\todo{Describe the PPO-style clipped trust region and contrast it with a joint KL constraint.}
+
+\subsection*{Question 3}
+The mixture proposal is
+\begin{equation}
+  \pi_{\mathrm{mix}}(a\mid q)
+  =
+  (1-\alpha)\pi_{\mathrm{old}}(a\mid q)
+  +
+  \alpha \pi_{\mathrm{unif}}(a\mid q).
+  \label{eq:mixture-proposal}
+\end{equation}
+
+\paragraph{(i)}
+\todo{Derive the importance-corrected estimator and explicit weight $w_i$.}
+
+\paragraph{(ii)}
+\todo{Verify the $\alpha\to0$ limit.}
+
+\paragraph{(iii)}
+\todo{Express $V^{\pi_{\mathrm{mix}}}(q)$ and derive the reweighted advantage needed for unbiasedness under $\pi_{\mathrm{old}}$.}
+
+\paragraph{(iv)}
+\todo{Compare variance with standard GRPO and give one condition where uniform mixing increases variance and one where it decreases variance.}
+
+\paragraph{(v)}
+\todo{Explain weight collapse for sequence responses and propose one concrete fix with its trade-off.}
+
+\clearpage
+\section*{Part II --- Adaptive Planning in \texttt{cmbagent\_lg}}
+\todo{Part II text is limited to 2 pages excluding the workflow diagram. Include the exact commit studied, not just the branch link.}
+
+\subsection*{II.1 Workflow Diagram}
+Implementation studied: \cmbcommit. Exact commit: \todo{\texttt{commit hash}}.
+
+\begin{figure}[h]
+\centering
+\begin{tikzpicture}[
+  node distance=1.4cm and 2.1cm,
+  box/.style={draw,rounded corners=2pt,align=center,minimum width=2.7cm,minimum height=0.8cm},
+  decision/.style={draw,diamond,aspect=2,align=center,inner sep=1pt},
+  arrow/.style={-{Latex[length=2mm]},thick}
+]
+\node[box] (input) {User task};
+\node[box,right=of input] (planner) {Planner};
+\node[box,right=of planner] (reviewer) {Plan reviewer};
+\node[box,below=of reviewer] (execute) {Execute next step};
+\node[decision,left=of execute] (adaptive) {Revise?};
+\node[box,left=of adaptive] (update) {Update remaining plan};
+\node[decision,below=of execute] (done) {Done?};
+\node[box,right=of done] (output) {Final answer};
+
+\draw[arrow] (input) -- (planner);
+\draw[arrow] (planner) -- (reviewer);
+\draw[arrow] (reviewer) -- (execute);
+\draw[arrow] (execute) -- (adaptive);
+\draw[arrow] (adaptive) -- node[above]{yes} (update);
+\draw[arrow] (update) |- (execute);
+\draw[arrow] (adaptive) |- node[pos=0.25,left]{no} (done);
+\draw[arrow] (done) -- node[above]{yes} (output);
+\draw[arrow] (done.south) -- ++(0,-0.5) -| node[pos=0.25,right]{no} (execute.south);
+\end{tikzpicture}
+\caption{Draft adaptive-planning workflow. Replace this with the exact LangGraph nodes, edges, conditional routing, and state after reading the implementation.}
+\label{fig:adaptive-workflow}
+\end{figure}
+
+\paragraph{Walkthrough.}
+\todo{In at most half a page: explain what triggers revision, what part of the plan may change, what is held fixed across revision, and how termination is guaranteed.}
+
+\subsection*{II.2 Problems}
+\todo{Identify the most significant implementation limitations or failure modes. Ground each in planning / closed-loop control lecture material.}
+
+\paragraph{Problem 1: \todo{short name}.}
+\todo{Argued explanation tied to implementation details.}
+
+\paragraph{Problem 2: \todo{short name}.}
+\todo{Argued explanation tied to implementation details.}
+
+\paragraph{Problem 3: \todo{short name}.}
+\todo{Argued explanation tied to implementation details.}
+
+\subsection*{II.3 Proposed Improvements}
+
+\paragraph{Improvement 1: \todo{short name}.}
+\todo{State what changes, why it addresses the corresponding problem, and what it trades off.}
+
+\paragraph{Improvement 2: \todo{short name}.}
+\todo{State what changes, why it addresses the corresponding problem, and what it trades off.}
+
+\paragraph{Improvement 3: \todo{short name}.}
+\todo{State what changes, why it addresses the corresponding problem, and what it trades off.}
+
+\clearpage
+\appendix
+\section{Supplementary Material}
+\todo{Appendices do not count towards page limits, but do not put essential marking material here. Optional: extra plots, run configs, bootstrap details, or logs.}
+
+\nocite{hu2021lora,cmbagentAdaptivePlanning}
+\bibliographystyle{plain}
+\bibliography{refs}
+
+\end{document}
