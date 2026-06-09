@@ -12,6 +12,7 @@ import argparse
 
 from tqdm.auto import tqdm
 from tunix.generate import sampler as sampler_lib
+from tunix.sft.checkpoint_manager import CheckpointManager
 
 from config import (
     GENERATION_CONFIGS,
@@ -25,10 +26,22 @@ from config import (
     NUM_BATCHES,
     NUM_EPOCHS,
     DATA_SOURCE,
+    CKPT_DIR,
 )
 from data import SYSTEM_PROMPT, TEMPLATE, build_train_val_test
 from model import build_mesh, download_weights, load_base_model, get_lora_model, load_tokenizer, model_config_for
 from rewards import match_format, match_numbers
+
+DEFAULT_CKPT_ROOT = CKPT_DIR + "actor"
+
+
+def restore_lora(lora_model, ckpt_root: str, step: int | None) -> int:
+    mgr = CheckpointManager(root_directory=ckpt_root)
+    n, _ = mgr.maybe_restore(model=lora_model, step=step, restore_only_lora_params=True)
+    if n == 0:
+        raise RuntimeError(f"No checkpoint found under {ckpt_root}.")
+    print(f"Restored LoRA params from step {n}")
+    return n
 
 
 def generate(question, sampler, eos_tokens, temperature=0.7, top_k=50, top_p=0.95, seed=None):
@@ -90,6 +103,12 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--preset", default="greedy", choices=list(GENERATION_CONFIGS))
     ap.add_argument("--source", default=DATA_SOURCE, choices=["tfds", "kaggle"])
+    ap.add_argument("--ckpt-dir", default=DEFAULT_CKPT_ROOT,
+                    help="Directory containing per-step checkpoint subdirs")
+    ap.add_argument("--step", type=int, default=None,
+                    help="Which checkpoint step to restore (default: latest)")
+    ap.add_argument("--no-restore", action="store_true",
+                    help="Skip checkpoint restore — evaluate the base model only")
     args = ap.parse_args()
 
     mesh = build_mesh()
@@ -97,6 +116,9 @@ def main():
     base, cfg = load_base_model(local_path, mesh)
     lora = get_lora_model(base, mesh)
     tokenizer, eos_tokens = load_tokenizer(eos_tokens)
+
+    if not args.no_restore:
+        restore_lora(lora, args.ckpt_dir, args.step)
 
     _, _, test_ds = build_train_val_test(
         NUM_BATCHES, NUM_TEST_BATCHES, TRAIN_MICRO_BATCH_SIZE, TRAIN_FRACTION,

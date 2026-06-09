@@ -18,6 +18,9 @@ import nest_asyncio
 import optax
 import wandb
 from dotenv import load_dotenv
+
+load_dotenv(os.path.expanduser("~/.env"))
+load_dotenv()
 from orbax import checkpoint as ocp
 from tunix.rl import rl_cluster as rl_cluster_lib
 from tunix.rl.grpo.grpo_learner import GRPOConfig, GRPOLearner
@@ -62,6 +65,7 @@ from rewards import REWARD_FNS
 
 
 def login_services():
+    load_dotenv(os.path.expanduser("~/.env"))
     load_dotenv()
     nest_asyncio.apply()  # tunix uses async; jupyter-style nesting helps in tmux too
     if os.environ.get("WANDB_API_KEY"):
@@ -75,7 +79,9 @@ def maybe_init_wandb(run_id: str | None):
     if not os.environ.get("WANDB_API_KEY"):
         print("WANDB_API_KEY not set — skipping wandb.")
         return None
-    kwargs = {"project": WANDB_PROJECT, "entity": WANDB_ENTITY}
+    kwargs = {"project": WANDB_PROJECT}
+    if WANDB_ENTITY:
+        kwargs["entity"] = WANDB_ENTITY
     if run_id:
         # "allow" => resume if the run exists on the server, otherwise create
         # a new run with this id. "must" errors out if the run was never synced
