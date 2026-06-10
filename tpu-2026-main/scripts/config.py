@@ -45,8 +45,13 @@ NUM_GENERATIONS = 2        # G in the GRPO paper — group size for advantage no
 
 # ====== GRPO loss ======
 NUM_ITERATIONS = 1         # mu — PPO-style inner optimisation passes per batch
-BETA = 0.08                # KL penalty coefficient (anchors to reference model)
-EPSILON = 0.2              # PPO-style clip range
+BETA = float(os.environ.get("BETA", "0.08"))                # KL penalty coefficient (anchors to reference model)
+EPSILON = float(os.environ.get("EPSILON", "0.2"))              # PPO-style clip range
+
+# Optional improvement: penalise rambling completions. Defaults keep baseline unchanged.
+LENGTH_PENALTY_WEIGHT = float(os.environ.get("LENGTH_PENALTY_WEIGHT", "0.0"))
+LENGTH_PENALTY_TARGET_WORDS = int(os.environ.get("LENGTH_PENALTY_TARGET_WORDS", "220"))
+LENGTH_PENALTY_MAX = float(os.environ.get("LENGTH_PENALTY_MAX", "2.0"))
 
 # ====== Training ======
 TRAIN_MICRO_BATCH_SIZE = 1
@@ -67,8 +72,8 @@ MAX_GRAD_NORM = 0.1        # tight clipping keeps KL well-behaved
 # ====== Checkpointing ======
 # NOTE: /tmp is volatile. For long runs, point this at persistent storage.
 INTERMEDIATE_CKPT_DIR = "/tmp/content/intermediate_ckpt/"
-CKPT_DIR = "/tmp/content/ckpts/"
-TENSORBOARD_DIR = "/tmp/content/tmp/tensorboard/grpo"
+CKPT_DIR = os.environ.get("CKPT_DIR", "/tmp/content/ckpts/")
+TENSORBOARD_DIR = os.environ.get("TENSORBOARD_DIR", "/tmp/content/tmp/tensorboard/grpo")
 SAVE_INTERVAL_STEPS = 500
 MAX_TO_KEEP = 4
 

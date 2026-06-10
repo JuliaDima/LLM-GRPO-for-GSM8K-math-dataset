@@ -125,8 +125,9 @@ def main():
         NUM_EPOCHS, TRAIN_DATA_DIR, TEST_DATA_DIR, source=args.source,
     )
 
+    eval_model = base if args.no_restore else lora
     sampler = sampler_lib.Sampler(
-        transformer=lora,
+        transformer=eval_model,
         tokenizer=tokenizer,
         cache_config=sampler_lib.CacheConfig(
             cache_size=MAX_PROMPT_LENGTH + TOTAL_GENERATION_STEPS + 256,

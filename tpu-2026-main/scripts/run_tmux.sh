@@ -9,7 +9,7 @@
 
 set -euo pipefail
 
-SESSION=tunix
+SESSION="${SESSION:-tunix}"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO=$(cd "$SCRIPT_DIR/.." && pwd)
 VENV="${VENV:-$HOME/venvs/tunix}"
@@ -28,7 +28,7 @@ fi
 # Run under bash (not dash) so `source` works, and keep the shell alive on
 # success/failure so we can read the output instead of tmux closing on us.
 # Also tee output to a logfile in case we miss something on screen.
-LOG="$REPO/scripts/train.log"
+LOG="${LOG:-$REPO/scripts/train.log}"
 CMD="bash -lc '$INNER 2>&1 | tee -a $LOG; echo; echo \"--- process exited (\$?) ---\"; exec bash'"
 
 tmux new-session -d -s "$SESSION" "$CMD"
