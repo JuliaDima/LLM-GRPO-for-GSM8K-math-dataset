@@ -71,17 +71,17 @@ Evaluation used the official GSM8K \textbf{test split} (64 examples from \texttt
 Partial accuracy counts answers within $\pm10\%$ of the gold value; format accuracy counts completions
 where the full \texttt{<reasoning>...<answer>...} template parses.}
 \label{tab:baseline}
-\begin{tabular}{lcccc}
+\begin{tabular}{lccccc}
 \toprule
-Model & Checkpoint & Accuracy & Partial acc. & Format acc. \\
+Model & Checkpoint & Correct answers & Accuracy & Partial acc. & Format acc. \\
 \midrule
-Base \texttt{google/gemma-3-1b-it} & none (no restore) & 45.31\% & 46.88\% & 1.56\% \\
-Baseline GRPO + LoRA              & step 3364          &  0.00\% &  0.00\% & 7.81\% \\
+Base \texttt{google/gemma-3-1b-it} & none (no restore) & 30 & 46.88\% & 50.00\% & 1.56\% \\
+Baseline GRPO + LoRA              & step 3364          &  0 &  0.00\% &  0.00\% & 7.81\% \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-The finetuned model scores 0\% accuracy despite the base model reaching 45.31\%. Format accuracy rose
+The finetuned model scores 0\% accuracy despite the base model reaching 46.88\%. Format accuracy rose
 from 1.56\% to 7.81\%, confirming that the model learned to produce the output template but lost its
 mathematical reasoning. The format shaping rewards
 (\texttt{match\_format\_exactly} $+3.0$, \texttt{match\_format\_approximately} up to $+2.5$) dominated
@@ -140,16 +140,33 @@ Three changes were required before the run:
 \subsection*{I.2 Understanding the Baseline}
 
 \paragraph{Policies.}
-\todo{Map $\pi_\theta$, $\pi_{\mathrm{old}}$, and $\pi_{\mathrm{ref}}$ to the LoRA setup. State which policy carries trainable parameters.}
+In the LoRA setup, $\pi_\theta$ is the LoRA-augmented model which is composed of the frozen base weights and the trainable rank-64 adapters on the attention and MLP projection layers (\texttt{q\_einsum}, \texttt{kv\_einsum}, \texttt{attn\_vec\_einsum}, \texttt{gate\_proj}, \texttt{down\_proj}, \texttt{up\_proj}); only these adapter weights are trainable, which makes $\pi_\theta$ the only policy carrying learnable parameters.
+$\pi_{\mathrm{ref}}$ is the fully frozen base model (\texttt{google/gemma-3-1b-it} with no adapters), serving as the KL penalty anchor.
+$\pi_{\mathrm{old}}$ is the snapshot of $\pi_\theta$ taken at the start of each gradient update; with \texttt{NUM\_ITERATIONS}\,=\,1 in \texttt{config.py}, Tunix sets the old log-probabilities to a stop-gradient copy of the current policy inside \texttt{grpo\_loss\_fn} (\texttt{tunix/rl/algo\_core.py}), so $\pi_{\mathrm{old}} \equiv \pi_\theta$ at every update step and the PPO clip is permanently inactive (\texttt{pg\_clipfrac} = 0 throughout training).
 
 \paragraph{Group size and advantage estimator.}
-\todo{State the group size $K$ from \texttt{scripts/config.py}. Identify the advantage estimator used by Tunix and whether it is standard group-mean or leave-one-out.}
+The group size is $K = \texttt{NUM\_GENERATIONS} = 2$ (\texttt{config.py}).
+Tunix uses the standard group-mean estimator, registered as \texttt{"grpo"} and implemented in \texttt{compute\_advantages} in \texttt{tunix/rl/algo\_core.py}; the leave-one-out variant \texttt{"rloo"} exists in the same file but is not selected.
+For each prompt the $K$ group rewards are normalised as
+\[
+  A_i = \frac{r_i - \bar{r}}{\hat\sigma_r + \epsilon_{\mathrm{adv}}},
+\]
+where $\bar{r}$ and $\hat\sigma_r$ are the sample mean and unbiased standard deviation (ddof\,=\,1) over the group, and $\epsilon_{\mathrm{adv}} = 10^{-6}$.
+With $K = 2$, $\hat\sigma_r = |r_1 - r_2|/\sqrt{2}$, so advantage magnitudes are always $1/\sqrt{2} \approx 0.707$ whenever the two completions receive different rewards.
 
 \paragraph{Reward terms.}
-\todo{Identify shaping rewards and the true correctness reward in \texttt{scripts/rewards.py}. Explain what would happen early in training with only correctness reward, using within-group reward variance $\sigma_r$.}
+The reward pipeline in \texttt{rewards.py} combines shaping and correctness signals.
+The shaping rewards are \texttt{match\_format\_exactly} (0 or $+3.0$, full \texttt{<reasoning>/<answer>} template parse) and \texttt{match\_format\_approximately} ($-2.5$ to $+2.5$, per-tag credit).
+The true correctness rewards are \texttt{check\_answer} ($-1.0$ to $+3.0$, numeric match with partial credit) and \texttt{check\_numbers} (0 or $+1.5$, fallback number extraction).
+With correctness reward alone, the base model almost never produces a correct answer, so both completions in a group receive the same near-zero reward and $\hat\sigma_r \approx 0$; this collapses all advantages to zero and eliminates the gradient signal from the first step.
+Shaping rewards introduce within-group variance even before the model can answer correctly, keeping $\hat\sigma_r > 0$ and providing a usable training signal.
 
 \paragraph{Clipped surrogate.}
-\todo{Locate the PPO-style clipped surrogate in Tunix. State how the clip range $\varepsilon$ maps to \texttt{scripts/config.py}, and note any per-token/per-sequence deviation from lecture notation.}
+The PPO-style clipped surrogate is in \texttt{grpo\_loss\_fn} in \texttt{tunix/rl/algo\_core.py}.
+The clip range is $\varepsilon = \texttt{EPSILON} = 0.2$ (\texttt{config.py}), passed as \texttt{GRPOConfig(epsilon=0.2)}.
+The per-token deviation from lecture notation is as follows.
+The lecture formulation uses a per-sequence importance ratio $\prod_t \pi_\theta(a_t)/\pi_{\mathrm{old}}(a_t)$; Tunix instead computes a per-token ratio $\rho_t = \exp\!\bigl(\log\pi_\theta(a_t) - \log\pi_{\mathrm{old}}(a_t)\bigr)$ and clips each $\rho_t$ independently before multiplying by the broadcasted sequence advantage $A_i$.
+Per-token losses are then averaged per sequence and over sequences (\texttt{loss\_agg\_mode = "sequence-mean-token-mean"}), avoiding the numerical instability of a long per-sequence probability product.
 
 \subsection*{I.3 Improving on the Baseline}
 

@@ -20,6 +20,7 @@ from comparing siblings drawn from the same prompt.
 import re
 
 from data import reasoning_start, reasoning_end, solution_start, solution_end
+from config import LENGTH_PENALTY_MAX, LENGTH_PENALTY_TARGET_WORDS, LENGTH_PENALTY_WEIGHT
 
 
 match_format = re.compile(
@@ -116,4 +117,20 @@ def check_numbers(prompts, completions, answer, **kwargs):
     return scores
 
 
+
+def length_penalty(prompts, completions, **kwargs):
+    """Penalise completions that ramble past a target word budget."""
+    if LENGTH_PENALTY_WEIGHT <= 0:
+        return [0.0 for _ in completions]
+
+    scores = []
+    for response in completions:
+        excess = max(0, len(response.split()) - LENGTH_PENALTY_TARGET_WORDS)
+        penalty = LENGTH_PENALTY_WEIGHT * excess / max(1, LENGTH_PENALTY_TARGET_WORDS)
+        scores.append(-min(LENGTH_PENALTY_MAX, penalty))
+    return scores
+
+
 REWARD_FNS = [match_format_exactly, match_format_approximately, check_answer, check_numbers]
+if LENGTH_PENALTY_WEIGHT > 0:
+    REWARD_FNS.append(length_penalty)
