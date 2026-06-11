@@ -28,6 +28,7 @@ from tunix.rl.rollout import base_rollout
 from tunix.sft import metrics_logger
 
 from config import (
+    ADVANTAGE_ESTIMATOR,
     B1, B2,
     BETA,
     CKPT_DIR,
@@ -169,6 +170,7 @@ def main():
         num_iterations=NUM_ITERATIONS,
         beta=BETA,
         epsilon=EPSILON,
+        advantage_estimator=ADVANTAGE_ESTIMATOR,
     )
 
     rl_cluster = rl_cluster_lib.RLCluster(
