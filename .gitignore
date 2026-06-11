@@ -6,3 +6,6 @@ CLAUDE.md
 logs/ckpts_backup/
 logs/checkpoints_baseline_train.zip
 logs/ckpts_lenpen_backup/
+logs/rloo_k2_artifacts/
+logs/rloo_k2_artifacts.zip
+tpu-2026-main/scripts/eval_results/

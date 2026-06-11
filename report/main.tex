@@ -171,23 +171,39 @@ Per-token losses are then averaged per sequence and over sequences (\texttt{loss
 \subsection*{I.3 Improving on the Baseline}
 
 \paragraph{Modification.}
-\todo{Describe the principled modification: algorithmic, reward, data/curriculum, or optimisation/capacity. State the theory-based prediction before showing results.}
+The main algorithmic variant replaces the standard GRPO group-mean advantage estimator with the leave-one-out estimator already implemented in Tunix as \texttt{"rloo"}. The baseline uses \texttt{"grpo"}, which computes
+\[
+  A_i = \frac{r_i - \bar r}{\hat\sigma_r + 10^{-6}}.
+\]
+In contrast, RLOO uses the reward of the other completions for the same prompt as the baseline,
+\[
+  A_i^{\mathrm{RLOO}} = r_i - \frac{1}{K-1}\sum_{j\ne i} r_j .
+\]
+This is principled because the response being updated no longer contributes to its own baseline. The theory prediction is ambiguous but testable: removing self-coupling should give a cleaner relative comparison within each prompt group, while with the baseline group size \(K=2\) it may increase variance because each advantage is just the difference between two sampled rewards. I therefore treat RLOO as an algorithmic change whose success should be judged jointly by held-out accuracy, KL drift, reward variance, and the fraction of degenerate groups with equal rewards.
+
+I also compare against the two simpler stabilisation variants already run by the team: a capped length-penalty reward, motivated by the baseline response-length/format-collapse failure mode, and a larger KL coefficient \(\beta\), motivated by constraining policy drift from \(\pi_{\mathrm{ref}}\). These variants are included as controls for whether RLOO improves the learning signal beyond direct anti-rambling reward shaping or stronger KL anchoring.
 
 \paragraph{Controlled comparison.}
-All variants used the same \todo{data split}, evaluation seed(s), and \todo{compute budget / normalisation}. The only intended changed variable was \todo{changed variable}.
+All variants use the same GSM8K held-out test split, the same Kaggle-backed data loader, the same greedy evaluation preset, and the same deterministic test ordering from \texttt{data.py} (shuffle seed 42). Unless stated otherwise, full runs use \texttt{MAX\_STEPS = 3364}; any \(K=4\) RLOO run is compute-normalised by reducing \texttt{NUM\_BATCHES} so that the total number of sampled completions is comparable to the \(K=2\) runs. The intended changed variable for the RLOO comparison is \texttt{ADVANTAGE\_ESTIMATOR=rloo}; for the \(K\) comparison it is \texttt{NUM\_GENERATIONS}.
 
 \begin{table}[h]
 \centering
-\caption{Controlled comparison. Include uncertainty via a second seed or bootstrap confidence interval.}
+\caption{RLOO evaluation on the GSM8K test split (64 examples, seed 42, greedy decoding). The \(K=4\) run is compute-normalised: it uses four generations per prompt but half as many optimisation steps.}
 \label{tab:comparison}
-\begin{tabular}{lcccc}
+\begin{tabular}{lccccc}
 \toprule
-Run & Key change & Seed(s) & GSM8K accuracy & Uncertainty \\
+Run & \(K\) & Step & Correct & Accuracy & Format acc. \\
 \midrule
-Base model & none & \todo{} & \todo{} & \todo{} \\
-Baseline GRPO & default & \todo{} & \todo{} & \todo{} \\
-Variant A & \todo{} & \todo{} & \todo{} & \todo{} \\
-Variant B & \todo{} & \todo{} & \todo{} & \todo{} \\
+Base model & -- & -- & 30/64 & 46.88\% & 1.56\% \\
+Baseline GRPO + LoRA & 2 & 3364 & 0/64 & 0.00\% & 7.81\% \\
+RLOO & 2 & 2000 & 0/64 & 0.00\% & 0.00\% \\
+RLOO & 2 & 2500 & 0/64 & 0.00\% & 0.00\% \\
+RLOO & 2 & 3000 & 0/64 & 0.00\% & 0.00\% \\
+RLOO & 2 & 3364 & 0/64 & 0.00\% & 0.00\% \\
+RLOO, compute-normalised & 4 & 500 & 35/64 & 54.69\% & 89.06\% \\
+RLOO, compute-normalised & 4 & 1000 & 36/64 & 56.25\% & 89.06\% \\
+RLOO, compute-normalised & 4 & 1500 & 36/64 & 56.25\% & 92.19\% \\
+RLOO, compute-normalised & 4 & 1682 & 35/64 & 54.69\% & 89.06\% \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -213,7 +229,7 @@ Variant B & \todo{} & \todo{} & \todo{} & \todo{} \\
 \end{figure}
 
 \paragraph{Discussion.}
-\todo{Connect empirical findings to lecture theory. Explicitly discuss whether the prediction was confirmed or contradicted, and diagnose negative results honestly.}
+The RLOO results support the variance diagnosis rather than a simple ``RLOO is better'' conclusion. With \(K=2\), RLOO gives \(A_1=r_1-r_2\) and \(A_2=r_2-r_1\), so each update depends on a single comparison and there is no group standardisation. This run collapsed completely: all evaluated checkpoints from steps 2000--3364 scored 0/64 with 0\% format accuracy. In contrast, increasing the group size to \(K=4\) gave a much more stable leave-one-out baseline. Even with only 1682 optimisation steps, the \(K=4\) compute-normalised run reached 35--36/64 accuracy, improving over the base model's 30/64 and far exceeding the failed baseline LoRA checkpoint. The best observed checkpoints were steps 1000 and 1500 at 56.25\% accuracy, with format accuracy around 89--92\%. This suggests that the baseline failure was not only due to reward design; the two-sample advantage estimate was also too noisy or poorly conditioned for this reward mixture.
 
 \clearpage
 \section*{I.4 GRPO Theory}
