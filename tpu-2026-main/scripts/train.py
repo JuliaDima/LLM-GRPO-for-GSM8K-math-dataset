@@ -46,8 +46,8 @@ from config import (
     NUM_TEST_BATCHES,
     SAVE_INTERVAL_STEPS,
     TEMPERATURE,
-    TENSORBOARD_DIR,
     TEST_DATA_DIR,
+    TENSORBOARD_DIR,
     TOP_K, TOP_P,
     TOTAL_GENERATION_STEPS,
     TRAIN_DATA_DIR,
@@ -62,6 +62,20 @@ from config import (
 from data import build_train_val_test
 from model import build_mesh, download_weights, load_base_model, get_lora_model, load_tokenizer
 from rewards import REWARD_FNS
+
+
+class ExistingWandbBackend:
+    """Log training scalars into the wandb run already opened in maybe_init_wandb."""
+
+    def log_scalar(self, event, value, **kwargs):
+        if wandb.run is None:
+            return
+        event_name = str(event).lstrip("/")
+        step = int(kwargs.get("step", 0) or 0)
+        wandb.log({event_name: value}, step=step)
+
+    def close(self):
+        return
 
 
 def login_services():
@@ -121,7 +135,10 @@ def build_cluster_config(mesh, optimizer, eos_tokens):
             mini_batch_size=TRAIN_MICRO_BATCH_SIZE,
             train_micro_batch_size=TRAIN_MICRO_BATCH_SIZE,
             metrics_logging_options=metrics_logger.MetricsLoggerOptions(
-                log_dir=TENSORBOARD_DIR, flush_every_n_steps=20,
+                log_dir=TENSORBOARD_DIR,
+                flush_every_n_steps=20,
+                project_name=WANDB_PROJECT,
+                backend_kwargs={"custom_backend": [ExistingWandbBackend]},
             ),
             checkpoint_root_directory=CKPT_DIR,
             checkpointing_options=ocp.CheckpointManagerOptions(
