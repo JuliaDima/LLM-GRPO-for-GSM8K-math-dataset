@@ -12,6 +12,7 @@ Resuming from checkpoint: just point CKPT_DIR at the existing directory.
 Tunix's RLCluster uses Orbax and will pick up the latest step in CKPT_DIR.
 """
 import argparse
+import inspect
 import os
 
 import nest_asyncio
@@ -28,6 +29,7 @@ from tunix.rl.rollout import base_rollout
 from tunix.sft import metrics_logger
 
 from config import (
+    ADVANTAGE_ESTIMATOR,
     B1, B2,
     BETA,
     CKPT_DIR,
@@ -54,6 +56,7 @@ from config import (
     TRAIN_FRACTION,
     TRAIN_MICRO_BATCH_SIZE,
     WANDB_ENTITY,
+    WANDB_LOG_TRAIN_METRICS,
     WANDB_PROJECT,
     WANDB_RUN_ID,
     WARMUP_STEPS,
@@ -62,6 +65,20 @@ from config import (
 from data import build_train_val_test
 from model import build_mesh, download_weights, load_base_model, get_lora_model, load_tokenizer
 from rewards import REWARD_FNS
+
+
+class ExistingWandbBackend:
+    """Log training scalars into the wandb run opened by maybe_init_wandb."""
+
+    def log_scalar(self, event, value, **kwargs):
+        if wandb.run is None:
+            return
+        event_name = str(event).lstrip("/")
+        step = int(kwargs.get("step", 0) or 0)
+        wandb.log({event_name: value}, step=step)
+
+    def close(self):
+        return
 
 
 def login_services():
@@ -89,6 +106,42 @@ def maybe_init_wandb(run_id: str | None):
         # wandb.init was reached).
         kwargs.update({"id": run_id, "resume": "allow"})
     return wandb.init(**kwargs)
+
+
+def build_metrics_logging_options():
+    kwargs = {"log_dir": TENSORBOARD_DIR, "flush_every_n_steps": 20}
+    if WANDB_LOG_TRAIN_METRICS:
+        kwargs.update(
+            project_name=WANDB_PROJECT,
+            backend_kwargs={"custom_backend": [ExistingWandbBackend]},
+        )
+    try:
+        params = inspect.signature(metrics_logger.MetricsLoggerOptions).parameters
+        supported = {k: v for k, v in kwargs.items() if k in params}
+        return metrics_logger.MetricsLoggerOptions(**supported)
+    except (TypeError, ValueError):
+        return metrics_logger.MetricsLoggerOptions(
+            log_dir=TENSORBOARD_DIR,
+            flush_every_n_steps=20,
+        )
+
+
+def build_grpo_config():
+    kwargs = {
+        "num_generations": NUM_GENERATIONS,
+        "num_iterations": NUM_ITERATIONS,
+        "beta": BETA,
+        "epsilon": EPSILON,
+    }
+    params = inspect.signature(GRPOConfig).parameters
+    if "advantage_estimator" in params:
+        kwargs["advantage_estimator"] = ADVANTAGE_ESTIMATOR
+    elif ADVANTAGE_ESTIMATOR != "grpo":
+        raise TypeError(
+            "This Tunix GRPOConfig does not support ADVANTAGE_ESTIMATOR; "
+            f"requested {ADVANTAGE_ESTIMATOR!r}."
+        )
+    return GRPOConfig(**kwargs)
 
 
 def build_optimizer():
@@ -120,9 +173,7 @@ def build_cluster_config(mesh, optimizer, eos_tokens):
             max_steps=MAX_STEPS,
             mini_batch_size=TRAIN_MICRO_BATCH_SIZE,
             train_micro_batch_size=TRAIN_MICRO_BATCH_SIZE,
-            metrics_logging_options=metrics_logger.MetricsLoggerOptions(
-                log_dir=TENSORBOARD_DIR, flush_every_n_steps=20,
-            ),
+            metrics_logging_options=build_metrics_logging_options(),
             checkpoint_root_directory=CKPT_DIR,
             checkpointing_options=ocp.CheckpointManagerOptions(
                 save_interval_steps=SAVE_INTERVAL_STEPS, max_to_keep=MAX_TO_KEEP,
@@ -142,7 +193,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--source", default=DATA_SOURCE, choices=["tfds", "kaggle"])
     ap.add_argument("--wandb-run-id", default=WANDB_RUN_ID,
-                    help="Pass an existing run id (e.g. bnh9ttlt) to resume.")
+                    help="Pass an existing run id to resume.")
     args = ap.parse_args()
 
     login_services()
@@ -164,12 +215,7 @@ def main():
 
     optimizer = build_optimizer()
     cluster_cfg = build_cluster_config(mesh, optimizer, eos_tokens)
-    grpo_cfg = GRPOConfig(
-        num_generations=NUM_GENERATIONS,
-        num_iterations=NUM_ITERATIONS,
-        beta=BETA,
-        epsilon=EPSILON,
-    )
+    grpo_cfg = build_grpo_config()
 
     rl_cluster = rl_cluster_lib.RLCluster(
         actor=lora, reference=base, tokenizer=tokenizer, cluster_config=cluster_cfg,

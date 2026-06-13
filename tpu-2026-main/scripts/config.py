@@ -15,6 +15,7 @@ TRAIN_DATA_DIR = "./data/train"
 TEST_DATA_DIR = "./data/test"
 TRAIN_FRACTION = 0.9
 DATA_SOURCE = os.environ.get("DATA_SOURCE", "tfds")  # "tfds" or "kaggle"
+SHUFFLE_SEED = int(os.environ.get("SHUFFLE_SEED", "42"))
 
 # ====== LoRA (parameter-efficient finetuning) ======
 # Only the LoRA adapters are trained; the base model is frozen and shared with
@@ -41,12 +42,13 @@ TOTAL_GENERATION_STEPS = 768
 TEMPERATURE = 0.9          # high enough that the G samples actually differ
 TOP_P = 1.0
 TOP_K = 50
-NUM_GENERATIONS = 2        # G in the GRPO paper — group size for advantage norm
+NUM_GENERATIONS = int(os.environ.get("NUM_GENERATIONS", "2"))  # G in the GRPO paper
 
 # ====== GRPO loss ======
 NUM_ITERATIONS = 1         # mu — PPO-style inner optimisation passes per batch
 BETA = float(os.environ.get("BETA", "0.08"))                # KL penalty coefficient (anchors to reference model)
 EPSILON = float(os.environ.get("EPSILON", "0.2"))              # PPO-style clip range
+ADVANTAGE_ESTIMATOR = os.environ.get("ADVANTAGE_ESTIMATOR", "grpo")
 
 # Optional improvement: penalise rambling completions. Defaults keep baseline unchanged.
 LENGTH_PENALTY_WEIGHT = float(os.environ.get("LENGTH_PENALTY_WEIGHT", "0.0"))
@@ -55,7 +57,7 @@ LENGTH_PENALTY_MAX = float(os.environ.get("LENGTH_PENALTY_MAX", "2.0"))
 
 # ====== Training ======
 TRAIN_MICRO_BATCH_SIZE = 1
-NUM_BATCHES = 3738
+NUM_BATCHES = int(os.environ.get("NUM_BATCHES", "3738"))
 NUM_TEST_BATCHES = 64
 EVAL_EVERY_N_STEPS = 64
 NUM_EPOCHS = 1
@@ -85,8 +87,11 @@ GENERATION_CONFIGS = {
 }
 
 # ====== W&B ======
-# Set WANDB_RUN_ID in env to resume an existing run (e.g. "bnh9ttlt").
+# Set WANDB_RUN_ID in env to resume an existing run.
 # Project + entity must match the existing run, otherwise wandb won't find it.
 WANDB_PROJECT = os.environ.get("WANDB_PROJECT", "tunix")
 WANDB_ENTITY = os.environ.get("WANDB_ENTITY")
 WANDB_RUN_ID = os.environ.get("WANDB_RUN_ID", None)
+WANDB_LOG_TRAIN_METRICS = os.environ.get("WANDB_LOG_TRAIN_METRICS", "1").lower() not in {
+    "0", "false", "no",
+}

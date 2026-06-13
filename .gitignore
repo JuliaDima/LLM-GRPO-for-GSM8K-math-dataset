@@ -1,7 +1,17 @@
 tpu-2026-main/README.md
 tpu-2026-main/tpu-setup.md
 .venv/
+.env
+.env.*
+.DS_Store
+__pycache__/
+*.pyc
 exam_2026_v2_questions.pdf
 CLAUDE.md
 logs/ckpts_backup/
 logs/checkpoints_baseline_train.zip
+logs/ckpts_lenpen_backup/
+logs/rloo_k2_artifacts/
+logs/rloo_k2_artifacts.zip
+tpu-2026-main/scripts/eval_results/
+/notebooks/
