@@ -14,6 +14,7 @@ Tunix's RLCluster uses Orbax and will pick up the latest step in CKPT_DIR.
 import argparse
 import inspect
 import os
+import time
 
 import nest_asyncio
 import optax
@@ -27,13 +28,16 @@ from tunix.rl import rl_cluster as rl_cluster_lib
 from tunix.rl.grpo.grpo_learner import GRPOConfig, GRPOLearner
 from tunix.rl.rollout import base_rollout
 from tunix.sft import metrics_logger
+from tunix.sft.checkpoint_manager import CheckpointManager
 
 from config import (
     ADVANTAGE_ESTIMATOR,
     B1, B2,
+    BEST_CHECK_ANSWER_DIRNAME,
     BETA,
     CKPT_DIR,
     DATA_SOURCE,
+    ENABLE_WALL_TIME_CAP,
     EPSILON,
     EVAL_EVERY_N_STEPS,
     LEARNING_RATE,
@@ -47,6 +51,7 @@ from config import (
     NUM_ITERATIONS,
     NUM_TEST_BATCHES,
     SAVE_INTERVAL_STEPS,
+    SAVE_BEST_EVAL_CHECK_ANSWER,
     TEMPERATURE,
     TENSORBOARD_DIR,
     TEST_DATA_DIR,
@@ -55,6 +60,7 @@ from config import (
     TRAIN_DATA_DIR,
     TRAIN_FRACTION,
     TRAIN_MICRO_BATCH_SIZE,
+    WALL_TIME_LIMIT_HOURS,
     WANDB_ENTITY,
     WANDB_LOG_TRAIN_METRICS,
     WANDB_PROJECT,
@@ -67,18 +73,109 @@ from model import build_mesh, download_weights, load_base_model, get_lora_model,
 from rewards import REWARD_FNS
 
 
-class ExistingWandbBackend:
-    """Log training scalars into the wandb run opened by maybe_init_wandb."""
+class WallTimeLimitReached(RuntimeError):
+    """Raised when the configured wall-time budget has been exhausted."""
 
-    def log_scalar(self, event, value, **kwargs):
-        if wandb.run is None:
+
+class TrainingControlHooks:
+    """Shared training controls for time budget and best-checkpoint saving."""
+
+    EVAL_CHECK_ANSWER_KEY = "rewards/eval/check_answer"
+
+    def __init__(self):
+        self._start_time = 0.0
+        self._wall_time_seconds = WALL_TIME_LIMIT_HOURS * 60.0 * 60.0
+        self._best_eval_check_answer = float("-inf")
+        self._warned_missing_wandb = False
+        self._best_checkpoint_manager = None
+
+        if SAVE_BEST_EVAL_CHECK_ANSWER:
+            best_ckpt_dir = os.path.join(CKPT_DIR, BEST_CHECK_ANSWER_DIRNAME)
+            self._best_checkpoint_manager = CheckpointManager(
+                root_directory=best_ckpt_dir,
+                options=ocp.CheckpointManagerOptions(max_to_keep=1, save_interval_steps=1),
+            )
+
+    def on_train_start(self, trainer):
+        self._start_time = time.perf_counter()
+
+    def on_train_step_start(self, trainer):
+        del trainer
+
+    def on_eval_step_start(self, trainer):
+        del trainer
+
+    def on_train_end(self, trainer):
+        del trainer
+
+    def on_train_step_end(self, trainer, step, loss):
+        del step, loss
+        if not ENABLE_WALL_TIME_CAP:
             return
-        event_name = str(event).lstrip("/")
-        step = int(kwargs.get("step", 0) or 0)
-        wandb.log({event_name: value}, step=step)
+        elapsed_seconds = time.perf_counter() - self._start_time
+        if elapsed_seconds < self._wall_time_seconds:
+            return
+
+        self._force_save_checkpoint(trainer, trainer.train_steps)
+        raise WallTimeLimitReached(
+            f"Reached wall-time cap of {WALL_TIME_LIMIT_HOURS:.2f} hours at "
+            f"train step {trainer.train_steps}."
+        )
+
+    def on_eval_step_end(self, trainer, eval_loss):
+        del eval_loss
+        if not SAVE_BEST_EVAL_CHECK_ANSWER or self._best_checkpoint_manager is None:
+            return
+
+        eval_value = self._latest_eval_check_answer()
+        if eval_value is None:
+            return
+        if eval_value <= self._best_eval_check_answer:
+            return
+
+        self._best_eval_check_answer = eval_value
+        self._force_save_checkpoint(trainer, trainer.train_steps)
+        self._best_checkpoint_manager.save(
+            trainer.train_steps,
+            trainer.model,
+            trainer.optimizer,
+            save_only_lora_params=getattr(trainer, "_lora_enabled", False),
+            force=True,
+            custom_metadata=trainer.custom_checkpoint_metadata(),
+        )
+        print(
+            "Saved new best eval checkpoint: "
+            f"step={trainer.train_steps} check_answer={eval_value:.4f}"
+        )
 
     def close(self):
-        return
+        if self._best_checkpoint_manager is not None:
+            self._best_checkpoint_manager.close()
+
+    def _force_save_checkpoint(self, trainer, step):
+        trainer.checkpoint_manager.save(
+            step,
+            trainer.model,
+            trainer.optimizer,
+            save_only_lora_params=getattr(trainer, "_lora_enabled", False),
+            force=True,
+            custom_metadata=trainer.custom_checkpoint_metadata(),
+        )
+
+    def _latest_eval_check_answer(self):
+        if wandb.run is None:
+            if not self._warned_missing_wandb:
+                print("W&B is unavailable; disabling best eval checkpoint tracking.")
+                self._warned_missing_wandb = True
+            return None
+
+        metric = wandb.run.summary.get(self.EVAL_CHECK_ANSWER_KEY)
+        if metric is None:
+            return None
+        try:
+            return float(metric)
+        except (TypeError, ValueError):
+            return None
 
 
 def login_services():
@@ -221,10 +318,24 @@ def main():
         actor=lora, reference=base, tokenizer=tokenizer, cluster_config=cluster_cfg,
     )
     trainer = GRPOLearner(rl_cluster=rl_cluster, reward_fns=REWARD_FNS, algo_config=grpo_cfg)
+    hooks = TrainingControlHooks()
+    rl_cluster.actor_trainer.with_training_hooks(hooks)
 
     print(f"Starting GRPO training. CKPT_DIR={CKPT_DIR}  MAX_STEPS={MAX_STEPS}")
-    trainer.train(train_ds, val_ds)
-    print("Training finished.")
+    interrupted = False
+    try:
+        trainer.train(train_ds, val_ds)
+    except WallTimeLimitReached as exc:
+        interrupted = True
+        print(str(exc))
+        rl_cluster.close()
+    finally:
+        hooks.close()
+
+    if interrupted:
+        print("Training stopped at the configured wall-time cap.")
+    else:
+        print("Training finished.")
 
 
 if __name__ == "__main__":
