@@ -6,6 +6,11 @@ so a change in one place propagates everywhere.
 import os
 import jax
 
+
+def _env_flag(name: str, default: str) -> bool:
+    return os.environ.get(name, default).strip().lower() in {"1", "true", "yes", "on"}
+
+
 # ====== Model ======
 MODEL_ID = "google/gemma-3-1b-it"
 GEMMA_TOKENIZER_PATH = "gs://gemma-data/tokenizers/tokenizer_gemma3.model"
@@ -54,7 +59,10 @@ NUM_BATCHES = 3738
 NUM_TEST_BATCHES = 64
 EVAL_EVERY_N_STEPS = 64
 NUM_EPOCHS = 1
-MAX_STEPS = int(NUM_BATCHES * NUM_ITERATIONS * TRAIN_FRACTION * NUM_EPOCHS)
+DEFAULT_MAX_STEPS = int(NUM_BATCHES * NUM_ITERATIONS * TRAIN_FRACTION * NUM_EPOCHS)
+MAX_STEPS = int(os.environ.get("MAX_STEPS", str(DEFAULT_MAX_STEPS)))
+ENABLE_WALL_TIME_CAP = _env_flag("ENABLE_WALL_TIME_CAP", "1")
+WALL_TIME_LIMIT_HOURS = float(os.environ.get("WALL_TIME_LIMIT_HOURS", "5.0"))
 
 # ====== Optimiser ======
 LEARNING_RATE = 3e-6
@@ -71,6 +79,8 @@ CKPT_DIR = os.environ.get("CKPT_DIR", "/tmp/content/ckpts/")
 TENSORBOARD_DIR = os.environ.get("TENSORBOARD_DIR", "/tmp/content/tmp/tensorboard/grpo")
 SAVE_INTERVAL_STEPS = 500
 MAX_TO_KEEP = 4
+SAVE_BEST_EVAL_CHECK_ANSWER = _env_flag("SAVE_BEST_EVAL_CHECK_ANSWER", "1")
+BEST_CHECK_ANSWER_DIRNAME = os.environ.get("BEST_CHECK_ANSWER_DIRNAME", "best_check_answer")
 
 # ====== Inference presets ======
 GENERATION_CONFIGS = {
