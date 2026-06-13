@@ -13,16 +13,36 @@ SESSION="${SESSION:-tunix}"
 SCRIPT_DIR=$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)
 REPO=$(cd "$SCRIPT_DIR/.." && pwd)
 VENV="${VENV:-$HOME/venvs/tunix}"
-WANDB_RUN_ID="${WANDB_RUN_ID:-bnh9ttlt}"   # the run that was interrupted
+WANDB_RUN_ID="${WANDB_RUN_ID:-}"
+DATA_SOURCE="${DATA_SOURCE:-tfds}"
+SHUFFLE_SEED="${SHUFFLE_SEED:-42}"
+ADVANTAGE_ESTIMATOR="${ADVANTAGE_ESTIMATOR:-grpo}"
+NUM_GENERATIONS="${NUM_GENERATIONS:-2}"
+NUM_BATCHES="${NUM_BATCHES:-3738}"
+BETA="${BETA:-0.08}"
+EPSILON="${EPSILON:-0.2}"
+LEARNING_RATE="${LEARNING_RATE:-3e-6}"
+LENGTH_PENALTY_WEIGHT="${LENGTH_PENALTY_WEIGHT:-0.0}"
+LENGTH_PENALTY_TARGET_WORDS="${LENGTH_PENALTY_TARGET_WORDS:-220}"
+LENGTH_PENALTY_MAX="${LENGTH_PENALTY_MAX:-2.0}"
+CKPT_DIR="${CKPT_DIR:-/tmp/content/ckpts/}"
+TENSORBOARD_DIR="${TENSORBOARD_DIR:-/tmp/content/tmp/tensorboard/grpo}"
+WANDB_NAME="${WANDB_NAME:-}"
+WANDB_LOG_TRAIN_METRICS="${WANDB_LOG_TRAIN_METRICS:-1}"
+TRAIN_ENV="DATA_SOURCE=$DATA_SOURCE SHUFFLE_SEED=$SHUFFLE_SEED ADVANTAGE_ESTIMATOR=$ADVANTAGE_ESTIMATOR NUM_GENERATIONS=$NUM_GENERATIONS NUM_BATCHES=$NUM_BATCHES BETA=$BETA EPSILON=$EPSILON LEARNING_RATE=$LEARNING_RATE LENGTH_PENALTY_WEIGHT=$LENGTH_PENALTY_WEIGHT LENGTH_PENALTY_TARGET_WORDS=$LENGTH_PENALTY_TARGET_WORDS LENGTH_PENALTY_MAX=$LENGTH_PENALTY_MAX CKPT_DIR=$CKPT_DIR TENSORBOARD_DIR=$TENSORBOARD_DIR WANDB_NAME=$WANDB_NAME WANDB_LOG_TRAIN_METRICS=$WANDB_LOG_TRAIN_METRICS"
 
 if tmux has-session -t "$SESSION" 2>/dev/null; then
   echo "Session '$SESSION' already exists — attaching."
   exec tmux attach -t "$SESSION"
 fi
 
-INNER="cd $REPO/scripts && source $VENV/bin/activate && python -u train.py"
+INNER="cd $REPO/scripts && source $VENV/bin/activate && env $TRAIN_ENV python -u train.py"
 if [[ "${1:-}" == "resume" ]]; then
-  INNER="cd $REPO/scripts && source $VENV/bin/activate && WANDB_RUN_ID=$WANDB_RUN_ID python -u train.py --wandb-run-id $WANDB_RUN_ID"
+  if [[ -z "$WANDB_RUN_ID" ]]; then
+    echo "Set WANDB_RUN_ID before running './run_tmux.sh resume'."
+    exit 2
+  fi
+  INNER="cd $REPO/scripts && source $VENV/bin/activate && env $TRAIN_ENV WANDB_RUN_ID=$WANDB_RUN_ID python -u train.py --wandb-run-id $WANDB_RUN_ID"
 fi
 
 # Run under bash (not dash) so `source` works, and keep the shell alive on
