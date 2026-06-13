@@ -81,6 +81,7 @@ correctness reward in W&B as the real success metric.
 | `chat.py`         | Interactive REPL that loads a checkpoint and lets you prompt the trained policy. |
 | `train.py`        | Main entry point: assembles the RL cluster and runs `GRPOLearner.train`. |
 | `run_tmux.sh`     | Launches `train.py` inside a detached `tmux` session so closing your shell does not kill it. |
+| `run_experiment.sh` | Sources an `experiments/*/config.env` manifest and launches it through `run_tmux.sh`. |
 
 Each script imports from `config.py`. Tune one knob, every script sees it.
 
@@ -210,6 +211,7 @@ What to look for:
 | Knob                  | Default | Effect of increasing                                |
 |-----------------------|---------|-----------------------------------------------------|
 | `NUM_GENERATIONS` (G) | 2       | Lower-variance advantages, but G× more compute.     |
+| `ADVANTAGE_ESTIMATOR` | `grpo` | Switch to `rloo` for leave-one-out advantages.       |
 | `BETA` (β)            | 0.08    | Stronger anchor to base model — slower learning.    |
 | `EPSILON` (ε)         | 0.2     | Larger trust region — faster but riskier updates.   |
 | `LEARNING_RATE`       | 3e-6    | Standard knob; KL drift scales with this.           |
@@ -221,7 +223,7 @@ What to look for:
 
 To benchmark the *base* model (no training) before/after a run:
 ```bash
-python evaluate.py --preset greedy
+python evaluate.py --preset greedy --no-restore --out eval_results/base
 ```
 Greedy decoding gives a deterministic number you can compare against. Use
 `--preset standard` for a sampling-based estimate.
