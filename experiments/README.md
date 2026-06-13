@@ -34,6 +34,7 @@ python evaluate.py --preset greedy --no-restore --out eval_results/base
 | `beta_012_k2` | `beta_and_length_constraints` | Implemented, pending artifact | Higher KL coefficient |
 | `rloo_k2` | `rloo-advantage-estimator` | Evaluated | RLOO advantage estimator, K=2 |
 | `rloo_k4_compute_normalized` | `rloo-advantage-estimator` | Evaluated | RLOO with K=4 and fewer batches |
+| `rloo_k8_compute_normalized` | new registered experiment | Pending run | RLOO with K=8 and quarter batches |
 
 ## Branch Consolidation Notes
 

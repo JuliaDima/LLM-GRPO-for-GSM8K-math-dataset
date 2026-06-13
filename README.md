@@ -25,6 +25,7 @@ Held-out GSM8K evaluation uses 64 prompts with greedy decoding.
 | GRPO baseline | `grpo` | 2 | 0.00% | 7.81% | evaluated |
 | RLOO | `rloo` | 2 | 0.00% | 0.00% | evaluated |
 | RLOO compute-normalized | `rloo` | 4 | 56.25% | 92.19% | best observed checkpoint |
+| RLOO compute-normalized | `rloo` | 8 | pending | pending | next registered run |
 | Length penalty | `grpo` | 2 | pending | pending | implemented |
 | Higher KL beta=0.12 | `grpo` | 2 | pending | pending | implemented |
 
@@ -44,6 +45,7 @@ experiments/
   beta_012_k2/
   rloo_k2/
   rloo_k4_compute_normalized/
+  rloo_k8_compute_normalized/
 report/
   main.tex
   training_curves.png

@@ -13,6 +13,7 @@ REQUIRED_KEYS = {
     "NUM_BATCHES",
     "BETA",
     "EPSILON",
+    "LEARNING_RATE",
     "LENGTH_PENALTY_WEIGHT",
     "WANDB_NAME",
 }
