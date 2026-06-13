@@ -48,6 +48,11 @@ report/
   main.tex
   training_curves.png
   reward_breakdown.png
+analysis/
+  README.md
+  fetch_wandb.py
+  bootstrap_ci.py
+  degenerate_groups.py
 tpu-2026-main/
   scripts/
     config.py
@@ -112,6 +117,43 @@ python evaluate.py \
 | `origin/rloo-advantage-estimator` | RLOO estimator, K controls, and results discussion integrated. |
 | `origin/Emma_Branch` | Local ignore-file intent kept; `.DS_Store` not merged. |
 
+## Creating Research Artifacts
+
+The multi-agent reference repo is strongest because it commits the evidence
+behind the claims. This repo now has the same pipeline:
+
+1. Export W&B time-series CSVs:
+
+```bash
+python analysis/fetch_wandb.py --project ENTITY/PROJECT
+```
+
+2. Generate evaluation artifacts from checkpoints:
+
+```bash
+cd tpu-2026-main/scripts
+python evaluate.py \
+  --preset greedy \
+  --source kaggle \
+  --ckpt-dir /tmp/content/ckpts_rloo_k4_compute_normalized/actor \
+  --step 1682 \
+  --out ../../experiments/rloo_k4_compute_normalized/eval_results/rloo_k4_s1682
+```
+
+3. Compute uncertainty from per-prompt CSVs:
+
+```bash
+python analysis/bootstrap_ci.py
+```
+
+4. Diagnose zero-signal reward groups from W&B CSVs:
+
+```bash
+python analysis/degenerate_groups.py
+```
+
+See [analysis/README.md](analysis/README.md) for the full workflow.
+
 ## Validation
 
 Lightweight checks:
@@ -119,6 +161,7 @@ Lightweight checks:
 ```bash
 python3 -m py_compile tpu-2026-main/scripts/config.py tpu-2026-main/scripts/data.py tpu-2026-main/scripts/train.py
 python3 -m py_compile tpu-2026-main/scripts/evaluate.py
+python3 -m py_compile analysis/fetch_wandb.py analysis/bootstrap_ci.py analysis/degenerate_groups.py
 bash -n tpu-2026-main/scripts/run_tmux.sh
 bash -n tpu-2026-main/scripts/run_experiment.sh
 python3 -m unittest discover -s tests
