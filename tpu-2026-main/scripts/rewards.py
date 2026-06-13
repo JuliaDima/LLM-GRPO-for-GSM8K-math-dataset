@@ -19,6 +19,13 @@ from comparing siblings drawn from the same prompt.
 """
 import re
 
+from config import (
+    FORMAT_TAG_PENALTY,
+    FORMAT_TAG_REWARD,
+    SHORT_OUTPUT_MIN_WORDS,
+    SHORT_OUTPUT_PENALTY_MAX,
+    SHORT_OUTPUT_PENALTY_WEIGHT,
+)
 from data import reasoning_start, reasoning_end, solution_start, solution_end
 
 
@@ -49,11 +56,11 @@ def match_format_approximately(prompts, completions, **kwargs):
     scores = []
     for response in completions:
         s = 0.0
-        s += 0.5 if response.count(reasoning_start) == 1 else -0.5
-        s += 0.5 if response.find(reasoning_start) == 0 else -0.5
-        s += 0.5 if response.count(reasoning_end) == 1 else -0.5
-        s += 0.5 if response.count(solution_start) == 1 else -0.5
-        s += 0.5 if response.count(solution_end) == 1 else -0.5
+        s += FORMAT_TAG_REWARD if response.count(reasoning_start) == 1 else -FORMAT_TAG_PENALTY
+        s += FORMAT_TAG_REWARD if response.find(reasoning_start) == 0 else -FORMAT_TAG_PENALTY
+        s += FORMAT_TAG_REWARD if response.count(reasoning_end) == 1 else -FORMAT_TAG_PENALTY
+        s += FORMAT_TAG_REWARD if response.count(solution_start) == 1 else -FORMAT_TAG_PENALTY
+        s += FORMAT_TAG_REWARD if response.count(solution_end) == 1 else -FORMAT_TAG_PENALTY
         scores.append(s)
     return scores
 
@@ -116,4 +123,26 @@ def check_numbers(prompts, completions, answer, **kwargs):
     return scores
 
 
-REWARD_FNS = [match_format_exactly, match_format_approximately, check_answer, check_numbers]
+def short_output_penalty(prompts, completions, **kwargs):
+    """Discourage near-empty completions, a common collapse symptom."""
+    del prompts, kwargs
+    scores = []
+    for response in completions:
+        word_count = len(response.split())
+        if word_count >= SHORT_OUTPUT_MIN_WORDS:
+            scores.append(0.0)
+            continue
+
+        missing_words = SHORT_OUTPUT_MIN_WORDS - word_count
+        penalty = SHORT_OUTPUT_PENALTY_WEIGHT * missing_words / max(1, SHORT_OUTPUT_MIN_WORDS)
+        scores.append(-min(SHORT_OUTPUT_PENALTY_MAX, penalty))
+    return scores
+
+
+REWARD_FNS = [
+    match_format_exactly,
+    match_format_approximately,
+    check_answer,
+    check_numbers,
+    short_output_penalty,
+]

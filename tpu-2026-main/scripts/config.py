@@ -43,14 +43,14 @@ MESH = [MESH_COUNTS, ("fsdp", "tp")]
 # ====== Generation during GRPO rollouts ======
 MAX_PROMPT_LENGTH = 256
 TOTAL_GENERATION_STEPS = 768
-TEMPERATURE = 0.9          # high enough that the G samples actually differ
-TOP_P = 1.0
+TEMPERATURE = 0.7          # lower rollout randomness to reduce collapse risk
+TOP_P = 0.95
 TOP_K = 50
-NUM_GENERATIONS = 2        # G in the GRPO paper — group size for advantage norm
+NUM_GENERATIONS = 2        # keep G fixed for a cleaner compute comparison
 
 # ====== GRPO loss ======
 NUM_ITERATIONS = 1         # mu — PPO-style inner optimisation passes per batch
-BETA = float(os.environ.get("BETA", "0.08"))                # KL penalty coefficient (anchors to reference model)
+BETA = float(os.environ.get("BETA", "0.10"))                # modestly stronger anchor to reference policy
 EPSILON = float(os.environ.get("EPSILON", "0.2"))              # PPO-style clip range
 
 # ====== Training ======
@@ -65,12 +65,19 @@ ENABLE_WALL_TIME_CAP = _env_flag("ENABLE_WALL_TIME_CAP", "1")
 WALL_TIME_LIMIT_HOURS = float(os.environ.get("WALL_TIME_LIMIT_HOURS", "5.0"))
 
 # ====== Optimiser ======
-LEARNING_RATE = 3e-6
+LEARNING_RATE = 1e-6
 B1 = 0.9
 B2 = 0.99
 WEIGHT_DECAY = 0.1
 WARMUP_STEPS = 0.1 * MAX_STEPS
 MAX_GRAD_NORM = 0.1        # tight clipping keeps KL well-behaved
+
+# ====== Reward shaping ======
+FORMAT_TAG_REWARD = float(os.environ.get("FORMAT_TAG_REWARD", "0.5"))
+FORMAT_TAG_PENALTY = float(os.environ.get("FORMAT_TAG_PENALTY", "0.15"))
+SHORT_OUTPUT_PENALTY_WEIGHT = float(os.environ.get("SHORT_OUTPUT_PENALTY_WEIGHT", "1.5"))
+SHORT_OUTPUT_MIN_WORDS = int(os.environ.get("SHORT_OUTPUT_MIN_WORDS", "20"))
+SHORT_OUTPUT_PENALTY_MAX = float(os.environ.get("SHORT_OUTPUT_PENALTY_MAX", "1.5"))
 
 # ====== Checkpointing ======
 # NOTE: /tmp is volatile. For long runs, point this at persistent storage.
@@ -78,7 +85,7 @@ INTERMEDIATE_CKPT_DIR = "/tmp/content/intermediate_ckpt/"
 CKPT_DIR = os.environ.get("CKPT_DIR", "/tmp/content/ckpts/")
 TENSORBOARD_DIR = os.environ.get("TENSORBOARD_DIR", "/tmp/content/tmp/tensorboard/grpo")
 SAVE_INTERVAL_STEPS = 500
-MAX_TO_KEEP = 4
+MAX_TO_KEEP = 8
 SAVE_BEST_EVAL_CHECK_ANSWER = _env_flag("SAVE_BEST_EVAL_CHECK_ANSWER", "1")
 BEST_CHECK_ANSWER_DIRNAME = os.environ.get("BEST_CHECK_ANSWER_DIRNAME", "best_check_answer")
 
