@@ -26,22 +26,28 @@ This was left unchanged on purpose. Increasing group size would also change the
 per-step rollout cost, which would make it harder to separate "stability" from
 "more expensive sampling" in a fixed-budget comparison.
 
-### Softer shaping, explicit anti-collapse penalty
+### Softer shaping, collapse guard, and length control
 
 - approximate format penalties were reduced from `-0.5` per failed condition to
   `-0.15`
 - a new `short_output_penalty` was added
+- a new `long_output_penalty` was added
 
 Why:
 
 - the baseline shaping reward can punish malformed outputs quite aggressively
   early in training
 - collapsed runs often produce extremely short or nearly empty completions
-- this branch softens the formatting punishments while directly penalizing one
-  clear collapse behavior
+- some unstable runs can also drift toward overlong completions that waste the
+  generation budget without improving correctness
+- this branch softens the formatting punishments while directly penalizing both
+  short-collapse and rambling-length failure modes
 
 The short-output penalty is active when a completion is shorter than
 `SHORT_OUTPUT_MIN_WORDS` and scales up to `SHORT_OUTPUT_PENALTY_MAX`.
+
+The long-output penalty is active only after `LONG_OUTPUT_TARGET_WORDS`, so it
+acts as a soft guardrail rather than suppressing ordinary reasoning traces.
 
 ### Checkpoint retention
 
@@ -67,4 +73,5 @@ hacking or collapse. If the hypothesis is right, we would expect:
 - slower but steadier reward growth
 - lower or smoother KL drift
 - fewer very short completions
+- fewer excessively long completions
 - a better final checkpoint under the same practical compute budget

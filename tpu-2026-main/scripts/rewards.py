@@ -22,6 +22,9 @@ import re
 from config import (
     FORMAT_TAG_PENALTY,
     FORMAT_TAG_REWARD,
+    LONG_OUTPUT_PENALTY_MAX,
+    LONG_OUTPUT_PENALTY_WEIGHT,
+    LONG_OUTPUT_TARGET_WORDS,
     SHORT_OUTPUT_MIN_WORDS,
     SHORT_OUTPUT_PENALTY_MAX,
     SHORT_OUTPUT_PENALTY_WEIGHT,
@@ -139,10 +142,26 @@ def short_output_penalty(prompts, completions, **kwargs):
     return scores
 
 
+def long_output_penalty(prompts, completions, **kwargs):
+    """Discourage completions that ramble toward the generation cap."""
+    del prompts, kwargs
+    scores = []
+    for response in completions:
+        excess_words = max(0, len(response.split()) - LONG_OUTPUT_TARGET_WORDS)
+        if excess_words == 0:
+            scores.append(0.0)
+            continue
+
+        penalty = LONG_OUTPUT_PENALTY_WEIGHT * excess_words / max(1, LONG_OUTPUT_TARGET_WORDS)
+        scores.append(-min(LONG_OUTPUT_PENALTY_MAX, penalty))
+    return scores
+
+
 REWARD_FNS = [
     match_format_exactly,
     match_format_approximately,
     check_answer,
     check_numbers,
     short_output_penalty,
+    long_output_penalty,
 ]

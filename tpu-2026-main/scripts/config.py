@@ -78,6 +78,9 @@ FORMAT_TAG_PENALTY = float(os.environ.get("FORMAT_TAG_PENALTY", "0.15"))
 SHORT_OUTPUT_PENALTY_WEIGHT = float(os.environ.get("SHORT_OUTPUT_PENALTY_WEIGHT", "1.5"))
 SHORT_OUTPUT_MIN_WORDS = int(os.environ.get("SHORT_OUTPUT_MIN_WORDS", "20"))
 SHORT_OUTPUT_PENALTY_MAX = float(os.environ.get("SHORT_OUTPUT_PENALTY_MAX", "1.5"))
+LONG_OUTPUT_PENALTY_WEIGHT = float(os.environ.get("LONG_OUTPUT_PENALTY_WEIGHT", "0.75"))
+LONG_OUTPUT_TARGET_WORDS = int(os.environ.get("LONG_OUTPUT_TARGET_WORDS", "220"))
+LONG_OUTPUT_PENALTY_MAX = float(os.environ.get("LONG_OUTPUT_PENALTY_MAX", "1.0"))
 
 # ====== Checkpointing ======
 # NOTE: /tmp is volatile. For long runs, point this at persistent storage.
