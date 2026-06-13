@@ -9,6 +9,7 @@ Run as:
     python evaluate.py
 """
 import argparse
+import os
 
 from tqdm.auto import tqdm
 from tunix.generate import sampler as sampler_lib
@@ -32,7 +33,7 @@ from data import SYSTEM_PROMPT, TEMPLATE, build_train_val_test
 from model import build_mesh, download_weights, load_base_model, get_lora_model, load_tokenizer, model_config_for
 from rewards import match_format, match_numbers
 
-DEFAULT_CKPT_ROOT = CKPT_DIR + "actor"
+DEFAULT_CKPT_ROOT = os.path.join(CKPT_DIR, "actor")
 
 
 def restore_lora(lora_model, ckpt_root: str, step: int | None) -> int:

@@ -4,6 +4,14 @@ Everything in this file is a knob you might tune. Other scripts import from here
 so a change in one place propagates everywhere.
 """
 import os
+
+OUTPUT_ROOT = os.environ.get("OUTPUT_ROOT", os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "outputs", "stability_run")))
+TPU_DRIVER_LOG_DIR = os.environ.get("TPU_DRIVER_LOG_DIR", os.path.join(OUTPUT_ROOT, "tpu_logs"))
+os.makedirs(TPU_DRIVER_LOG_DIR, exist_ok=True)
+os.environ.setdefault("TPU_LOG_DIR", TPU_DRIVER_LOG_DIR)
+os.environ.setdefault("TPU_DRIVER_LOG_DIR", TPU_DRIVER_LOG_DIR)
+os.environ.setdefault("GLOG_log_dir", TPU_DRIVER_LOG_DIR)
+
 import jax
 
 
@@ -84,9 +92,9 @@ LONG_OUTPUT_PENALTY_MAX = float(os.environ.get("LONG_OUTPUT_PENALTY_MAX", "1.0")
 
 # ====== Checkpointing ======
 # NOTE: /tmp is volatile. For long runs, point this at persistent storage.
-INTERMEDIATE_CKPT_DIR = "/tmp/content/intermediate_ckpt/"
-CKPT_DIR = os.environ.get("CKPT_DIR", "/tmp/content/ckpts/")
-TENSORBOARD_DIR = os.environ.get("TENSORBOARD_DIR", "/tmp/content/tmp/tensorboard/grpo")
+INTERMEDIATE_CKPT_DIR = os.environ.get("INTERMEDIATE_CKPT_DIR", os.path.join(OUTPUT_ROOT, "intermediate_ckpt"))
+CKPT_DIR = os.environ.get("CKPT_DIR", os.path.join(OUTPUT_ROOT, "ckpts"))
+TENSORBOARD_DIR = os.environ.get("TENSORBOARD_DIR", os.path.join(OUTPUT_ROOT, "tensorboard", "grpo"))
 SAVE_INTERVAL_STEPS = 500
 MAX_TO_KEEP = 8
 SAVE_BEST_EVAL_CHECK_ANSWER = _env_flag("SAVE_BEST_EVAL_CHECK_ANSWER", "1")
