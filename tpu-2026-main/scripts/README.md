@@ -214,7 +214,7 @@ What to look for:
 | `ADVANTAGE_ESTIMATOR` | `grpo` | Switch to `rloo` for leave-one-out advantages.       |
 | `BETA` (β)            | 0.08    | Stronger anchor to base model — slower learning.    |
 | `EPSILON` (ε)         | 0.2     | Larger trust region — faster but riskier updates.   |
-| `LEARNING_RATE`       | 3e-6    | Standard knob; KL drift scales with this.           |
+| `LEARNING_RATE`       | 3e-6    | Env-overridable standard knob; KL drift scales with this. |
 | `MAX_GRAD_NORM`       | 0.1     | Tight clipping; loosen if loss plateaus.            |
 | `RANK` (LoRA)         | 64      | More adapter capacity, more KL drift potential.     |
 | `TEMPERATURE`         | 0.9     | Diversity within each group of G rollouts.          |

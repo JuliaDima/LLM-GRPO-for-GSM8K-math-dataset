@@ -64,7 +64,7 @@ NUM_EPOCHS = 1
 MAX_STEPS = int(NUM_BATCHES * NUM_ITERATIONS * TRAIN_FRACTION * NUM_EPOCHS)
 
 # ====== Optimiser ======
-LEARNING_RATE = 3e-6
+LEARNING_RATE = float(os.environ.get("LEARNING_RATE", "3e-6"))
 B1 = 0.9
 B2 = 0.99
 WEIGHT_DECAY = 0.1
