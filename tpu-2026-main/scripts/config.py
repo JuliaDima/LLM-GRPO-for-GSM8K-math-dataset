@@ -15,6 +15,7 @@ TRAIN_DATA_DIR = "./data/train"
 TEST_DATA_DIR = "./data/test"
 TRAIN_FRACTION = 0.9
 DATA_SOURCE = os.environ.get("DATA_SOURCE", "tfds")  # "tfds" or "kaggle"
+SHUFFLE_SEED = int(os.environ.get("SHUFFLE_SEED", "42"))
 
 # ====== LoRA (parameter-efficient finetuning) ======
 # Only the LoRA adapters are trained; the base model is frozen and shared with
@@ -38,9 +39,9 @@ MESH = [MESH_COUNTS, ("fsdp", "tp")]
 # ====== Generation during GRPO rollouts ======
 MAX_PROMPT_LENGTH = 256
 TOTAL_GENERATION_STEPS = 768
-TEMPERATURE = 0.9          # high enough that the G samples actually differ
-TOP_P = 1.0
-TOP_K = 50
+TEMPERATURE = float(os.environ.get("TEMPERATURE", "0.9"))  # high enough that the G samples actually differ
+TOP_P = float(os.environ.get("TOP_P", "1.0"))
+TOP_K = int(os.environ.get("TOP_K", "50"))
 NUM_GENERATIONS = int(os.environ.get("NUM_GENERATIONS", "2"))        # G in the GRPO paper — group size for advantage norm
 
 # ====== GRPO loss ======
@@ -57,13 +58,13 @@ LENGTH_PENALTY_MAX = float(os.environ.get("LENGTH_PENALTY_MAX", "2.0"))
 # ====== Training ======
 TRAIN_MICRO_BATCH_SIZE = 1
 NUM_BATCHES = int(os.environ.get("NUM_BATCHES", "3738"))
-NUM_TEST_BATCHES = 64
+NUM_TEST_BATCHES = int(os.environ.get("NUM_TEST_BATCHES", "64"))
 EVAL_EVERY_N_STEPS = 64
 NUM_EPOCHS = 1
 MAX_STEPS = int(NUM_BATCHES * NUM_ITERATIONS * TRAIN_FRACTION * NUM_EPOCHS)
 
 # ====== Optimiser ======
-LEARNING_RATE = 3e-6
+LEARNING_RATE = float(os.environ.get("LEARNING_RATE", "3e-6"))
 B1 = 0.9
 B2 = 0.99
 WEIGHT_DECAY = 0.1
@@ -75,8 +76,8 @@ MAX_GRAD_NORM = 0.1        # tight clipping keeps KL well-behaved
 INTERMEDIATE_CKPT_DIR = "/tmp/content/intermediate_ckpt/"
 CKPT_DIR = os.environ.get("CKPT_DIR", "/tmp/content/ckpts/")
 TENSORBOARD_DIR = os.environ.get("TENSORBOARD_DIR", "/tmp/content/tmp/tensorboard/grpo")
-SAVE_INTERVAL_STEPS = 500
-MAX_TO_KEEP = 4
+SAVE_INTERVAL_STEPS = int(os.environ.get("SAVE_INTERVAL_STEPS", "500"))
+MAX_TO_KEEP = int(os.environ.get("MAX_TO_KEEP", "4"))
 
 # ====== Inference presets ======
 GENERATION_CONFIGS = {

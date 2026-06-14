@@ -81,9 +81,11 @@ def get_dataset(data_dir: str, split: str = "train", source: str = "tfds") -> gr
     def _as_text(v):
         return v if isinstance(v, str) else v.decode("utf-8")
 
+    shuffle_seed = int(os.environ.get("SHUFFLE_SEED", "42"))
+
     return (
         grain.MapDataset.source(data)
-        .shuffle(seed=42)
+        .shuffle(seed=shuffle_seed)
         .map(lambda x: {
             "prompts": TEMPLATE.format(
                 system_prompt=SYSTEM_PROMPT,

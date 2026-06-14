@@ -9,3 +9,5 @@ logs/ckpts_lenpen_backup/
 logs/rloo_k2_artifacts/
 logs/rloo_k2_artifacts.zip
 tpu-2026-main/scripts/eval_results/
+logs/rloo_k4_halfcompute_artifacts/
+logs/rloo_k4_halfcompute_artifacts.zip

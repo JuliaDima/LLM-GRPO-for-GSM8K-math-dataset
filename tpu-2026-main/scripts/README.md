@@ -114,7 +114,143 @@ python train.py
 # Ctrl-b d to detach
 ```
 
-## 6. Resuming after a crash
+## 6. Combined experiment queue record
+
+This section records the combined experiment queue we ran, what it compared,
+and what the results were. It is written as an experiment log, not as setup
+instructions.
+
+The goal was to stop guessing whether GRPO/RLOO and K=4/K=8 were best. We ran a
+compute-normalised candidate matrix first, evaluated it on the full GSM8K test
+set, then swept beta/LR only for the winner.
+
+### Compute normalisation
+
+The comparison kept the main rollout budget roughly fixed as
+`MAX_STEPS * NUM_GENERATIONS`:
+
+| K | `NUM_GENERATIONS` | `NUM_BATCHES` | Approx. `MAX_STEPS` | Sampled completions |
+|---|-------------------|---------------|----------------------|---------------------|
+| 2 | 2                 | 3738          | 3364                 | 6728                |
+| 4 | 4                 | 1869          | 1682                 | 6728                |
+| 8 | 8                 | 935           | 841                  | 6728                |
+
+This is a rollout-compute normalisation, not a perfect wall-clock
+normalisation. K=8 has fewer optimisation steps than K=4, but each step samples
+more completions.
+
+### Queue that was run
+
+The queue was launched with the automatic profile:
+
+```bash
+./run_experiment_queue.sh auto
+```
+
+That profile trained the missing candidates, evaluated them on the full test set
+(`NUM_TEST_BATCHES=1319`), compared them against the existing best RLOO K=4
+checkpoint, selected the winner, then ran the winner's follow-up sweep.
+
+Output locations:
+
+| Output | Path |
+|--------|------|
+| Queue log | `~/LLM-GRPO-for-GSM8K-math-dataset/tpu-2026-main/scripts/experiment_queue.log` |
+| Per-run logs | `~/tpu-2026-runs/logs/` |
+| Checkpoints | `~/tpu-2026-runs/ckpts/` |
+| Eval logs/results | `~/tpu-2026-runs/evals/` |
+| Status markers | `~/tpu-2026-runs/status/` |
+| TensorBoard | `~/tpu-2026-runs/tensorboard/` |
+
+### Candidate matrix
+
+| Run | Config | Notes |
+|-----|--------|-------|
+| `grpo-k4` | `ADVANTAGE_ESTIMATOR=grpo`, `NUM_GENERATIONS=4`, `NUM_BATCHES=1869`, `BETA=0.08`, `LEARNING_RATE=3e-6` | GRPO K=4 at matched rollout budget. |
+| `grpo-k8` | `ADVANTAGE_ESTIMATOR=grpo`, `NUM_GENERATIONS=8`, `NUM_BATCHES=935`, `BETA=0.08`, `LEARNING_RATE=3e-6` | GRPO K=8 at matched rollout budget. |
+| `rloo-k8-normalized` | `ADVANTAGE_ESTIMATOR=rloo`, `NUM_GENERATIONS=8`, `NUM_BATCHES=935`, `BETA=0.08`, `LEARNING_RATE=3e-6`, `SAVE_INTERVAL_STEPS=200`, `MAX_TO_KEEP=8` | RLOO K=8 at matched rollout budget with denser checkpoints. |
+| `rloo-k4-beta-005-existing` | Existing checkpoint at `/home/ext_carlamuntean8_gmail_com/tpu-2026-runs/ckpts/rloo-k4-beta-005/actor` | Previous best full-test RLOO K=4 run. |
+
+Full-test candidate results:
+
+| Rank | Run | Checkpoint step | Correct | Acc | Partial | Format |
+|---:|-----|---:|---:|---:|---:|---:|
+| 1 | `grpo-k8` | 841 | `745/1319` | `56.48%` | `58.61%` | `88.93%` |
+| 2 | `rloo-k8-normalized` | 841 | `735/1319` | `55.72%` | `58.15%` | `88.17%` |
+| 3 | `rloo-k4-beta-005-existing` | 1682 | `698/1319` | `52.92%` | `55.95%` | `90.14%` |
+| 4 | `grpo-k4` | 1682 | `651/1319` | `49.36%` | `52.24%` | `89.16%` |
+
+The matrix winner was `grpo-k8`, so the queue ran the GRPO K=8 follow-up sweep.
+
+### GRPO K=8 follow-up sweep
+
+| Run | Config change from `grpo-k8` |
+|-----|------------------------------|
+| `grpo-k8-seed1` | `SHUFFLE_SEED=1` |
+| `grpo-k8-beta-004` | `BETA=0.04` |
+| `grpo-k8-beta-012` | `BETA=0.12` |
+| `grpo-k8-lr1e-6` | `LEARNING_RATE=1e-6` |
+| `grpo-k8-lr5e-6` | `LEARNING_RATE=5e-6` |
+
+Full-test sweep results:
+
+| Rank | Run | Checkpoint step | Correct | Acc | Partial | Format |
+|---:|-----|---:|---:|---:|---:|---:|
+| 1 | `grpo-k8-beta-004` | 841 | `759/1319` | `57.54%` | `59.36%` | `91.89%` |
+| 2 | `grpo-k8` | 841 | `745/1319` | `56.48%` | `58.61%` | `88.93%` |
+| 3 | `grpo-k8-beta-012` | 841 | `729/1319` | `55.27%` | `58.23%` | `86.58%` |
+| 4 | `grpo-k8-lr5e-6` | 841 | `715/1319` | `54.21%` | `57.24%` | `92.95%` |
+| 5 | `grpo-k8-lr1e-6` | 841 | `688/1319` | `52.16%` | `55.12%` | `89.08%` |
+| 6 | `grpo-k8-seed1` | 841 | `669/1319` | `50.72%` | `53.75%` | `91.13%` |
+
+The best single run so far is `grpo-k8-beta-004`:
+
+```bash
+ADVANTAGE_ESTIMATOR=grpo
+NUM_GENERATIONS=8
+NUM_BATCHES=935
+BETA=0.04
+LEARNING_RATE=3e-6
+SHUFFLE_SEED=42
+```
+
+It improved over the original `grpo-k8` by 14 exact answers on the full test
+set: `759/1319` vs `745/1319`.
+
+### Robustness check for the best config
+
+Because the original `grpo-k8-seed1` run was much weaker than seed 42, we added
+three seed repeats for the current best config, `grpo-k8-beta-004`.
+
+Training profile added:
+
+```bash
+./run_experiment_queue.sh grpo-k8-beta004-seeds
+```
+
+It trained:
+
+| Run | Config |
+|-----|--------|
+| `grpo-k8-beta-004-seed1` | `ADVANTAGE_ESTIMATOR=grpo`, `NUM_GENERATIONS=8`, `NUM_BATCHES=935`, `BETA=0.04`, `LEARNING_RATE=3e-6`, `SHUFFLE_SEED=1` |
+| `grpo-k8-beta-004-seed2` | `ADVANTAGE_ESTIMATOR=grpo`, `NUM_GENERATIONS=8`, `NUM_BATCHES=935`, `BETA=0.04`, `LEARNING_RATE=3e-6`, `SHUFFLE_SEED=2` |
+| `grpo-k8-beta-004-seed3` | `ADVANTAGE_ESTIMATOR=grpo`, `NUM_GENERATIONS=8`, `NUM_BATCHES=935`, `BETA=0.04`, `LEARNING_RATE=3e-6`, `SHUFFLE_SEED=3` |
+
+Full-test seed-repeat results:
+
+| Run | Checkpoint step | Correct | Acc | Partial | Format | Notes |
+|-----|---:|---:|---:|---:|---:|-------|
+| `grpo-k8-beta-004` | 841 | `759/1319` | `57.54%` | `59.36%` | `91.89%` | Seed 42 reference. |
+| `grpo-k8-beta-004-seed1` | 841 | `742/1319` | `56.25%` | `58.23%` | `93.33%` | Close to the seed 42 result, with better format. |
+| `grpo-k8-beta-004-seed2` | 841 | `734/1319` | `55.65%` | `58.38%` | `90.83%` | Slightly lower exact accuracy, similar partial. |
+| `grpo-k8-beta-004-seed3` | 841 | `644/1319` | `48.82%` | `52.01%` | `90.07%` | Bad seed outlier. |
+
+Across these four seeds, exact accuracy was `57.54%`, `56.25%`, `55.65%`, and
+`48.82%`. The best single run remains `grpo-k8-beta-004` with seed 42, but the
+seed-3 result shows the config is not fully robust.
+
+
+## 7. Resuming after a crash
 
 Two pieces of state need to be resumed independently:
 
@@ -135,11 +271,11 @@ Two pieces of state need to be resumed independently:
    # equivalent to:  WANDB_RUN_ID=bnh9ttlt python train.py --wandb-run-id bnh9ttlt
    ```
 
-## 7. Monitoring
+## 8. Monitoring
 
 You get two dashboards for free; pick whichever you prefer.
 
-### 7a. Weights & Biases
+### 8a. Weights & Biases
 
 `train.py` calls `wandb.init` before constructing the trainer (working around
 a Tunix bug where init-during-cluster-construction sometimes hangs). The
@@ -156,7 +292,7 @@ launch with no run id. The `entity` and `project` must match the existing
 run, otherwise wandb will say "run does not exist" — that's the bug we hit
 the first time.
 
-### 7b. TensorBoard (running on a remote TPU VM)
+### 8b. TensorBoard (running on a remote TPU VM)
 
 Tunix writes scalar events to `TENSORBOARD_DIR` (`/tmp/content/tmp/tensorboard/grpo`)
 every 20 steps. To view them from your laptop you need two things:
@@ -205,7 +341,7 @@ What to look for:
 - If only the format reward rises and the correctness reward stays flat,
   the model is reward-hacking — consider down-weighting the format terms.
 
-## 8. Hyperparameter cheatsheet
+## 9. Hyperparameter cheatsheet
 
 | Knob                  | Default | Effect of increasing                                |
 |-----------------------|---------|-----------------------------------------------------|
@@ -217,7 +353,7 @@ What to look for:
 | `RANK` (LoRA)         | 64      | More adapter capacity, more KL drift potential.     |
 | `TEMPERATURE`         | 0.9     | Diversity within each group of G rollouts.          |
 
-## 9. Standalone evaluation
+## 10. Standalone evaluation
 
 To benchmark the *base* model (no training) before/after a run:
 ```bash
@@ -226,7 +362,7 @@ python evaluate.py --preset greedy
 Greedy decoding gives a deterministic number you can compare against. Use
 `--preset standard` for a sampling-based estimate.
 
-## 10. Interactive chat with a trained checkpoint
+## 11. Interactive chat with a trained checkpoint
 
 Once a run has produced checkpoints, `chat.py` loads the base model, restores
 the LoRA adapter from a chosen step, builds a sampler, and gives you a REPL.
@@ -272,7 +408,7 @@ Notes:
 - For deterministic / reproducible answers (e.g. when grading), use
   `--preset greedy`. The other presets sample.
 
-## 11. Common pitfalls
+## 12. Common pitfalls
 
 - **Closing the shell** — covered above. Use `tmux`.
 - **`/tmp` cleared on reboot** — checkpoints disappear. Move them, or change

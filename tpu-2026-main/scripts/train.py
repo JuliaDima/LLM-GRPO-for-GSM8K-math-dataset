@@ -36,6 +36,9 @@ from config import (
     EPSILON,
     EVAL_EVERY_N_STEPS,
     LEARNING_RATE,
+    LENGTH_PENALTY_MAX,
+    LENGTH_PENALTY_TARGET_WORDS,
+    LENGTH_PENALTY_WEIGHT,
     MAX_GRAD_NORM,
     MAX_PROMPT_LENGTH,
     MAX_STEPS,
@@ -46,6 +49,7 @@ from config import (
     NUM_ITERATIONS,
     NUM_TEST_BATCHES,
     SAVE_INTERVAL_STEPS,
+    SHUFFLE_SEED,
     TEMPERATURE,
     TENSORBOARD_DIR,
     TEST_DATA_DIR,
@@ -149,7 +153,32 @@ def main():
     login_services()
     # init wandb BEFORE the trainer because tunix sometimes hangs if wandb is
     # initialised mid-RLCluster construction (known bug).
-    maybe_init_wandb(args.wandb_run_id)
+    wb_run = maybe_init_wandb(args.wandb_run_id)
+    if wb_run is not None:
+        wandb.config.update({
+            "DATA_SOURCE": args.source,
+            "ADVANTAGE_ESTIMATOR": ADVANTAGE_ESTIMATOR,
+            "NUM_GENERATIONS": NUM_GENERATIONS,
+            "NUM_BATCHES": NUM_BATCHES,
+            "NUM_TEST_BATCHES": NUM_TEST_BATCHES,
+            "TRAIN_FRACTION": TRAIN_FRACTION,
+            "NUM_EPOCHS": NUM_EPOCHS,
+            "MAX_STEPS": MAX_STEPS,
+            "BETA": BETA,
+            "EPSILON": EPSILON,
+            "LEARNING_RATE": LEARNING_RATE,
+            "TEMPERATURE": TEMPERATURE,
+            "TOP_P": TOP_P,
+            "TOP_K": TOP_K,
+            "SHUFFLE_SEED": SHUFFLE_SEED,
+            "LENGTH_PENALTY_WEIGHT": LENGTH_PENALTY_WEIGHT,
+            "LENGTH_PENALTY_TARGET_WORDS": LENGTH_PENALTY_TARGET_WORDS,
+            "LENGTH_PENALTY_MAX": LENGTH_PENALTY_MAX,
+            "SAVE_INTERVAL_STEPS": SAVE_INTERVAL_STEPS,
+            "MAX_TO_KEEP": MAX_TO_KEEP,
+            "CKPT_DIR": CKPT_DIR,
+            "TENSORBOARD_DIR": TENSORBOARD_DIR,
+        }, allow_val_change=True)
 
     mesh = build_mesh()
     local_path, eos_tokens = download_weights()
