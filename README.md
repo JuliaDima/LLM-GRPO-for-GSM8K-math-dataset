@@ -4,34 +4,14 @@ GRPO/RLOO finetuning experiments for `google/gemma-3-1b-it` on GSM8K using
 Tunix/JAX, LoRA, TensorBoard, full-test greedy evaluation, and optional W&B
 logging.
 
-## Artifacts and Source Notes
+## Artifacts
 
-The long-form experiment notes are in `/home/ext_iuliaelisa15_gmail_com/experiment_log.md`.
-That file is the source for the historical W&B ledger below.
-
-Saved checkpoints/models that were moved to [this Drive link](https://drive.google.com/drive/folders/13yJ-zTM099fuvW5ZOWcdRaDaEg3Sjt_M).
+Saved checkpoints/models can be found at [this Drive link](https://drive.google.com/drive/folders/13yJ-zTM099fuvW5ZOWcdRaDaEg3Sjt_M).
 
 ## Why This Layout
 
 The original work lived across several feature branches. This branch keeps one
-shared implementation in `tpu-2026-main/scripts/` and records the queue-run
-experiments in the scripts README instead of copying code into every experiment
-folder.
-
-A separate registry-style layout exists on `origin/feat/unify-experiments` with
-`experiments/`, `analysis/`, and `tests/`. That branch is useful as a template
-for research artifacts, but this queue branch currently keeps the reproducible
-run definitions in:
-
-```text
-tpu-2026-main/scripts/run_experiment_queue.sh
-tpu-2026-main/scripts/eval_grpo_k8_sweeps.sh
-tpu-2026-main/scripts/eval_grpo_k8_beta004_seeds.sh
-tpu-2026-main/scripts/README.md
-```
-
-The detailed queue record, configs, checkpoint steps, and eval tables are in
-[tpu-2026-main/scripts/README.md](tpu-2026-main/scripts/README.md), section 6.
+shared implementation in `tpu-2026-main/scripts/` and records general information abotu branches, experiments, and results.
 
 ## Headline Results
 
@@ -46,13 +26,6 @@ All results below are greedy full-test GSM8K evaluations with
 | 4 | `rloo-k4-beta-005-existing` | `rloo` | 4 | 0.05 | `3e-6` | 42 | `698/1319` | `52.92%` | `55.95%` | `90.14%` | previous best full-test run |
 | 5 | `grpo-k4` | `grpo` | 4 | 0.08 | `3e-6` | 42 | `651/1319` | `49.36%` | `52.24%` | `89.16%` | normalized GRPO K=4 control |
 
-Reference full-test evaluations:
-
-| Model/checkpoint | Correct | Acc | Partial | Format | Notes |
-|------------------|---:|---:|---:|---:|-------|
-| Base `google/gemma-3-1b-it` | `622/1319` | `47.16%` | `49.43%` | `4.55%` | `evaluate.py --no-restore` |
-| Baseline/default GRPO, step 3364 | `82/1319` | `6.22%` | `6.37%` | `11.75%` | Restored from `logs/ckpts_backup/actor`. |
-
 Main finding: the best observed run is now **GRPO K=8 with `BETA=0.04`**, not
 RLOO K=4. It reaches `57.54%` exact accuracy on the full test set, compared
 with `47.16%` for the base model and `6.22%` for the default GRPO checkpoint.
@@ -62,16 +35,14 @@ accuracy.
 
 ## Full Experiment Ledger
 
-This table merges the refreshed W&B export, the handwritten notes in
-`experiment_log.md`, and the later experiment-queue evaluations. W&B reward/KL
-values are Tunix logged metrics, not held-out GSM8K accuracy. The held-out
+W&B reward/KL values are Tunix logged metrics, not held-out GSM8K accuracy. The held-out
 column comes from explicit `evaluate.py` runs. The current W&B export covers all
 training runs listed here; base-model eval has no W&B run because no training was
 performed.
 
 | Experiment | W&B run | State | Step | Runtime h | Config from notes | Held-out eval from notes | W&B eval KL | W&B train KL | W&B eval reward | W&B eval check_answer | W&B eval format | URL |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Base model | none | evaluated | - | not recorded | `google/gemma-3-1b-it`, no LoRA restore, greedy full-test eval | full 622/1319, acc 47.16%, partial 49.43%, format 4.55% | not applicable | not applicable | not applicable | not applicable | not applicable | not applicable |
+| Base model | not applicable | evaluated | - | not applicable| `google/gemma-3-1b-it`, no LoRA restore, greedy full-test eval | full 622/1319, acc 47.16%, partial 49.43%, format 4.55% | not applicable | not applicable | not applicable | not applicable | not applicable | not applicable |
 | Initial stopped run | initial-train-stopped | crashed | 126 | 0.00 | early crashed run | No held-out eval recorded | -0.004 | 0.022 | 0.109 | 0.033 | exact 0.168, approx -0.571 | [link](https://wandb.ai/juliadima23-none/tunix/runs/mlfj1jws) |
 | Baseline/default GRPO | training-baseline | finished | 3364 | 4.97 | default GRPO, K=2, beta 0.08, 3364 steps | 33/64, acc 51.56%, partial 53.12%, format 6.25%; full 82/1319, acc 6.22%, partial 6.37%, format 11.75% | 0.863 | 1.632 | 0.443 | -0.424 | exact 1.424, approx 0.721 | [link](https://wandb.ai/juliadima23-none/tunix/runs/keeqqs5j) |
 | Length penalty | length-penalty-w1-target220 | finished | 3364 | 5.06 | length penalty weight 1.0, target 220, max 2.0, beta 0.08 | 29/64, acc 45.31%, partial 46.88%, format 78.12% | 0.228 | 0.362 | 1.294 | 1.267 | exact 2.475, approx 2.059 | [link](https://wandb.ai/juliadima23-none/tunix/runs/xcw4mqpe) |
@@ -97,9 +68,6 @@ performed.
 
 
 ### Rankings
-
-Do not compare 64-example evals directly with full 1319-example evals. The full
-test set is the better signal where available.
 
 Full-test top results after all queue experiments:
 
