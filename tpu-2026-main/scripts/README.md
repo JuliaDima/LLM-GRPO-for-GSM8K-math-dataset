@@ -1,7 +1,8 @@
 # GRPO finetuning of Gemma-3-1b on GSM8K
 
-A decomposition of `tunix.ipynb` into runnable scripts. This README is also a
-short tour of the algorithm for anyone taking an RL+agents minor.
+GRPO/RLOO finetuning experiments for `google/gemma-3-1b-it` on GSM8K using Tunix/JAX, LoRA, TensorBoard, and optional W&B logging.
+
+This script-level README explains the training/evaluation code and records the queue-run experiments. The project-level branch/layout/artifact registry is in [`../../README.md`](../../README.md).
 
 ---
 
@@ -80,7 +81,10 @@ correctness reward in W&B as the real success metric.
 | `evaluate.py`     | Standalone evaluation: accuracy / partial accuracy / format accuracy. |
 | `chat.py`         | Interactive REPL that loads a checkpoint and lets you prompt the trained policy. |
 | `train.py`        | Main entry point: assembles the RL cluster and runs `GRPOLearner.train`. |
-| `run_tmux.sh`     | Launches `train.py` inside a detached `tmux` session so closing your shell does not kill it. |
+| `run_tmux.sh`     | Launches one `train.py` run inside a detached `tmux` session. |
+| `run_experiment_queue.sh` | Runs named experiment profiles sequentially in `tmux`, writes checkpoints/logs/status markers, and can select follow-up sweeps. |
+| `eval_grpo_k8_sweeps.sh` | Full-test evaluation driver for the GRPO K=8 beta/LR sweep checkpoints. |
+| `eval_grpo_k8_beta004_seeds.sh` | Full-test evaluation driver for the GRPO K=8 beta 0.04 seed-repeat checkpoints. |
 
 Each script imports from `config.py`. Tune one knob, every script sees it.
 
@@ -162,6 +166,24 @@ Output locations:
 | Status markers | `~/tpu-2026-runs/status/` |
 | TensorBoard | `~/tpu-2026-runs/tensorboard/` |
 
+### Full-test reference evals
+
+Before comparing the queue variants, we also evaluated the base model and the
+original default GRPO checkpoint on the same full GSM8K test set
+(`NUM_TEST_BATCHES=1319`, greedy decoding):
+
+| Model/checkpoint | Checkpoint step | Correct | Acc | Partial | Format | Notes |
+|------------------|---:|---:|---:|---:|---:|-------|
+| Base `google/gemma-3-1b-it` | - | `622/1319` | `47.16%` | `49.43%` | `4.55%` | `evaluate.py --no-restore` |
+| Baseline/default GRPO | 3364 | `82/1319` | `6.22%` | `6.37%` | `11.75%` | Restored from `logs/ckpts_backup/actor`. |
+
+Result files:
+
+```text
+/home/ext_iuliaelisa15_gmail_com/tpu-2026-runs/evals/base-full.result
+/home/ext_iuliaelisa15_gmail_com/tpu-2026-runs/evals/baseline-default-grpo-backup-full.result
+```
+
 ### Candidate matrix
 
 | Run | Config | Notes |
@@ -215,7 +237,9 @@ SHUFFLE_SEED=42
 ```
 
 It improved over the original `grpo-k8` by 14 exact answers on the full test
-set: `759/1319` vs `745/1319`.
+set: `759/1319` vs `745/1319`. It also beats the base model by 137 exact
+answers (`759/1319` vs `622/1319`) and the default GRPO checkpoint by 677 exact
+answers (`759/1319` vs `82/1319`).
 
 ### Robustness check for the best config
 
@@ -352,6 +376,11 @@ What to look for:
 | `MAX_GRAD_NORM`       | 0.1     | Tight clipping; loosen if loss plateaus.            |
 | `RANK` (LoRA)         | 64      | More adapter capacity, more KL drift potential.     |
 | `TEMPERATURE`         | 0.9     | Diversity within each group of G rollouts.          |
+| `ADVANTAGE_ESTIMATOR` | `grpo`  | Switches between GRPO and RLOO advantage estimates. |
+| `NUM_BATCHES`         | 3738    | Controls effective training length; in these experiments it was adjusted to normalise rollout compute across K. |
+| `SHUFFLE_SEED`        | 42      | Data shuffle seed; important for robustness checks. |
+| `SAVE_INTERVAL_STEPS` | 500     | Orbax checkpoint cadence. We used 200 for RLOO K=8 to avoid missing useful early checkpoints. |
+| `MAX_TO_KEEP`         | 4       | Number of checkpoints retained by the checkpoint manager. |
 
 ## 10. Standalone evaluation
 
@@ -414,7 +443,6 @@ Notes:
 - **`/tmp` cleared on reboot** — checkpoints disappear. Move them, or change
   `CKPT_DIR` to live under `$HOME`.
 - **`wandb.init` hanging inside `RLCluster` construction** — known Tunix bug.
-  We init W&B *before* building the cluster as a workaround.
 - **OOM at first step** — the first compile is the largest. If it dies, lower
   `MAX_PROMPT_LENGTH` or `TOTAL_GENERATION_STEPS` first; only touch the mesh
   shape if you really must.
