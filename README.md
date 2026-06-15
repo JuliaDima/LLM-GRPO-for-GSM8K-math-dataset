@@ -62,12 +62,12 @@ accuracy.
 
 ## Full Experiment Ledger
 
-This table merges the W&B export, the handwritten notes in
+This table merges the refreshed W&B export, the handwritten notes in
 `experiment_log.md`, and the later experiment-queue evaluations. W&B reward/KL
 values are Tunix logged metrics, not held-out GSM8K accuracy. The held-out
-column comes from explicit `evaluate.py` runs. Rows marked `not exported` were
-run after the local W&B export table was created, so their held-out metrics are
-included here but their final W&B summaries are not.
+column comes from explicit `evaluate.py` runs. The current W&B export covers all
+training runs listed here; base-model eval has no W&B run because no training was
+performed.
 
 | Experiment | W&B run | State | Step | Runtime h | Config from notes | Held-out eval from notes | W&B eval KL | W&B train KL | W&B eval reward | W&B eval check_answer | W&B eval format | URL |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -82,18 +82,18 @@ included here but their final W&B summaries are not.
 | RLOO K=4 3k changed/reduced format rewards | apricot-yogurt-24 | finished | 3364 | 7.53 | rloo, K=4, NUM_BATCHES 3738, beta 0.08, exact format 1.0, approximate format removed | 82/1319, acc 6.22%, partial 6.37%, format 11.75% | 0.272 | 0.488 | 0.869 | 1.143 | exact 0.678 | [link](https://wandb.ai/juliadima23-none/tunix/runs/xavj511i) |
 | RLOO K=4 beta 0.05 | rloo-k4-beta-005 | finished | 1682 | 1.66 | rloo, K=4, NUM_BATCHES 1869, beta 0.05, original rewards | 698/1319, acc 52.92%, partial 55.95%, format 90.14% | 0.039 | 0.148 | 1.716 | 1.267 | exact 2.647, approx 2.172 | [link](https://wandb.ai/juliadima23-none/tunix/runs/au2sbl0j) |
 | Conservative GRPO updates | stability checks | finished | 3364 | 3.94 | learning rate 1e-6, beta 0.10, temp 0.7, top_p 0.95 | 24/64, acc 37.50%, partial 40.62%, format 70.31% | 0.351 | 0.125 | 0.811 | 0.353 | exact 2.066, approx 1.976 | [link](https://wandb.ai/juliadima23-none/tunix/runs/26go0t7k) |
-| RLOO K=8 unnormalized | rloo-k8 | finished after export | about 3k | about 4.5+ | rloo, K=8, unnormalized steps | step 448: 29/64, acc 45.31%, partial 46.88%, format 92.19%; final about 3k: 2/64, acc 3.12%, partial 6.25%, format 12.50% | 0.448 at export | 0.999 at export | 0.656 at export | 0.171 at export | exact 1.336, approx 0.695 at export | [link](https://wandb.ai/juliadima23-none/tunix/runs/qf0ukfzo) |
-| GRPO K=4 normalized | grpo-k4 | finished | 1682 | not recorded | grpo, K=4, NUM_BATCHES 1869, beta 0.08, LR 3e-6, seed 42 | 651/1319, acc 49.36%, partial 52.24%, format 89.16% | not exported | not exported | not exported | not exported | not exported | not exported |
-| GRPO K=8 normalized | grpo-k8 | finished | 841 | not recorded | grpo, K=8, NUM_BATCHES 935, beta 0.08, LR 3e-6, seed 42 | 745/1319, acc 56.48%, partial 58.61%, format 88.93% | not exported | not exported | not exported | not exported | not exported | not exported |
-| RLOO K=8 normalized | rloo-k8-normalized | finished | 841 | not recorded | rloo, K=8, NUM_BATCHES 935, beta 0.08, LR 3e-6, seed 42, denser checkpointing | 735/1319, acc 55.72%, partial 58.15%, format 88.17% | not exported | not exported | not exported | not exported | not exported | not exported |
-| GRPO K=8 beta 0.04 | grpo-k8-beta-004 | finished | 841 | not recorded | grpo, K=8, NUM_BATCHES 935, beta 0.04, LR 3e-6, seed 42 | 759/1319, acc 57.54%, partial 59.36%, format 91.89% | not exported | not exported | not exported | not exported | not exported | not exported |
-| GRPO K=8 beta 0.12 | grpo-k8-beta-012 | finished | 841 | not recorded | grpo, K=8, NUM_BATCHES 935, beta 0.12, LR 3e-6, seed 42 | 729/1319, acc 55.27%, partial 58.23%, format 86.58% | not exported | not exported | not exported | not exported | not exported | not exported |
-| GRPO K=8 LR 1e-6 | grpo-k8-lr1e-6 | finished | 841 | not recorded | grpo, K=8, NUM_BATCHES 935, beta 0.08, LR 1e-6, seed 42 | 688/1319, acc 52.16%, partial 55.12%, format 89.08% | not exported | not exported | not exported | not exported | not exported | not exported |
-| GRPO K=8 LR 5e-6 | grpo-k8-lr5e-6 | finished | 841 | not recorded | grpo, K=8, NUM_BATCHES 935, beta 0.08, LR 5e-6, seed 42 | 715/1319, acc 54.21%, partial 57.24%, format 92.95% | not exported | not exported | not exported | not exported | not exported | not exported |
-| GRPO K=8 seed 1 | grpo-k8-seed1 | finished | 841 | not recorded | grpo, K=8, NUM_BATCHES 935, beta 0.08, LR 3e-6, seed 1 | 669/1319, acc 50.72%, partial 53.75%, format 91.13% | not exported | not exported | not exported | not exported | not exported | not exported |
-| GRPO K=8 beta 0.04 seed 1 | grpo-k8-beta-004-seed1 | finished | 841 | not recorded | grpo, K=8, NUM_BATCHES 935, beta 0.04, LR 3e-6, seed 1 | 742/1319, acc 56.25%, partial 58.23%, format 93.33% | not exported | not exported | not exported | not exported | not exported | not exported |
-| GRPO K=8 beta 0.04 seed 2 | grpo-k8-beta-004-seed2 | finished | 841 | not recorded | grpo, K=8, NUM_BATCHES 935, beta 0.04, LR 3e-6, seed 2 | 734/1319, acc 55.65%, partial 58.38%, format 90.83% | not exported | not exported | not exported | not exported | not exported | not exported |
-| GRPO K=8 beta 0.04 seed 3 | grpo-k8-beta-004-seed3 | finished | 841 | not recorded | grpo, K=8, NUM_BATCHES 935, beta 0.04, LR 3e-6, seed 3 | 644/1319, acc 48.82%, partial 52.01%, format 90.07% | not exported | not exported | not exported | not exported | not exported | not exported |
+| RLOO K=8 unnormalized | rloo-k8 | finished | 3364 | about 4.5+ | rloo, K=8, unnormalized steps | step 448: 29/64, acc 45.31%, partial 46.88%, format 92.19%; final about 3k: 2/64, acc 3.12%, partial 6.25%, format 12.50% | 0.672 | 0.521 | -0.240 | 0.098 | exact 0.389, approx -1.570 | [link](https://wandb.ai/juliadima23-none/tunix/runs/qf0ukfzo) |
+| GRPO K=4 normalized | grpo-k4 | finished | 1682 | not recorded | grpo, K=4, NUM_BATCHES 1869, beta 0.08, LR 3e-6, seed 42 | 651/1319, acc 49.36%, partial 52.24%, format 89.16% | 0.036 | 0.271 | 1.635 | 1.054 | exact 2.599, approx 2.156 | [link](https://wandb.ai/juliadima23-none/tunix/runs/j3wgeecs) |
+| GRPO K=8 normalized | grpo-k8 | finished | 841 | not recorded | grpo, K=8, NUM_BATCHES 935, beta 0.08, LR 3e-6, seed 42 | 745/1319, acc 56.48%, partial 58.61%, format 88.93% | 0.118 | 0.097 | 1.803 | 1.380 | exact 2.733, approx 2.259 | [link](https://wandb.ai/juliadima23-none/tunix/runs/t4sjv8aw) |
+| RLOO K=8 normalized | rloo-k8-normalized | finished | 841 | not recorded | rloo, K=8, NUM_BATCHES 935, beta 0.08, LR 3e-6, seed 42, denser checkpointing | 735/1319, acc 55.72%, partial 58.15%, format 88.17% | 0.092 | 0.098 | 1.772 | 1.437 | exact 2.641, approx 2.161 | [link](https://wandb.ai/juliadima23-none/tunix/runs/dj9e80zy) |
+| GRPO K=8 beta 0.04 | grpo-k8-beta-004 | finished | 841 | not recorded | grpo, K=8, NUM_BATCHES 935, beta 0.04, LR 3e-6, seed 42 | 759/1319, acc 57.54%, partial 59.36%, format 91.89% | 0.120 | 0.057 | 1.841 | 1.411 | exact 2.785, approx 2.309 | [link](https://wandb.ai/juliadima23-none/tunix/runs/h4or93lw) |
+| GRPO K=8 beta 0.12 | grpo-k8-beta-012 | finished | 841 | not recorded | grpo, K=8, NUM_BATCHES 935, beta 0.12, LR 3e-6, seed 42 | 729/1319, acc 55.27%, partial 58.23%, format 86.58% | 0.093 | 0.081 | 1.754 | 1.425 | exact 2.605, approx 2.137 | [link](https://wandb.ai/juliadima23-none/tunix/runs/mbx4rs5b) |
+| GRPO K=8 LR 1e-6 | grpo-k8-lr1e-6 | finished | 841 | not recorded | grpo, K=8, NUM_BATCHES 935, beta 0.08, LR 1e-6, seed 42 | 688/1319, acc 52.16%, partial 55.12%, format 89.08% | 0.038 | 0.033 | 1.686 | 1.178 | exact 2.629, approx 2.185 | [link](https://wandb.ai/juliadima23-none/tunix/runs/27jooomc) |
+| GRPO K=8 LR 5e-6 | grpo-k8-lr5e-6 | finished | 841 | not recorded | grpo, K=8, NUM_BATCHES 935, beta 0.08, LR 5e-6, seed 42 | 715/1319, acc 54.21%, partial 57.24%, format 92.95% | 0.226 | 0.143 | 1.837 | 1.337 | exact 2.840, approx 2.343 | [link](https://wandb.ai/juliadima23-none/tunix/runs/opwer4y0) |
+| GRPO K=8 seed 1 | grpo-k8-seed1 | finished | 841 | not recorded | grpo, K=8, NUM_BATCHES 935, beta 0.08, LR 3e-6, seed 1 | 669/1319, acc 50.72%, partial 53.75%, format 91.13% | 0.156 | 0.162 | 1.866 | 1.428 | exact 2.840, approx 2.347 | [link](https://wandb.ai/juliadima23-none/tunix/runs/xbjrv6hx) |
+| GRPO K=8 beta 0.04 seed 1 | grpo-k8-beta-004-seed1 | finished | 841 | not recorded | grpo, K=8, NUM_BATCHES 935, beta 0.04, LR 3e-6, seed 1 | 742/1319, acc 56.25%, partial 58.23%, format 93.33% | 0.129 | 0.210 | 2.031 | 1.828 | exact 2.872, approx 2.387 | [link](https://wandb.ai/juliadima23-none/tunix/runs/xjjwx2uf) |
+| GRPO K=8 beta 0.04 seed 2 | grpo-k8-beta-004-seed2 | finished | 841 | not recorded | grpo, K=8, NUM_BATCHES 935, beta 0.04, LR 3e-6, seed 2 | 734/1319, acc 55.65%, partial 58.38%, format 90.83% | 0.094 | 0.129 | 1.822 | 1.461 | exact 2.701, approx 2.243 | [link](https://wandb.ai/juliadima23-none/tunix/runs/bdgto6gu) |
+| GRPO K=8 beta 0.04 seed 3 | grpo-k8-beta-004-seed3 | finished | 841 | not recorded | grpo, K=8, NUM_BATCHES 935, beta 0.04, LR 3e-6, seed 3 | 644/1319, acc 48.82%, partial 52.01%, format 90.07% | 0.151 | 0.216 | 1.712 | 1.194 | exact 2.669, approx 2.207 | [link](https://wandb.ai/juliadima23-none/tunix/runs/f5w759cd) |
 
 
 ### Rankings
