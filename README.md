@@ -76,7 +76,7 @@ performed.
 | Baseline/default GRPO | training-baseline | finished | 3364 | 4.97 | default GRPO, K=2, beta 0.08, 3364 steps | 33/64, acc 51.56%, partial 53.12%, format 6.25%; full 82/1319, acc 6.22%, partial 6.37%, format 11.75% | 0.863 | 1.632 | 0.443 | -0.424 | exact 1.424, approx 0.721 | [link](https://wandb.ai/juliadima23-none/tunix/runs/keeqqs5j) |
 | Length penalty | length-penalty-w1-target220 | finished | 3364 | 5.06 | length penalty weight 1.0, target 220, max 2.0, beta 0.08 | 29/64, acc 45.31%, partial 46.88%, format 78.12% | 0.228 | 0.362 | 1.294 | 1.267 | exact 2.475, approx 2.059 | [link](https://wandb.ai/juliadima23-none/tunix/runs/xcw4mqpe) |
 | Higher KL beta | Beta = 0.12 | finished | 3364 | 5.57 | beta 0.12 | 30/64, acc 46.88%, partial 48.44%, format 64.06% | 0.282 | 0.308 | 0.997 | 0.554 | exact 1.608, approx 1.217 | [link](https://wandb.ai/juliadima23-none/tunix/runs/ki3dvvna) |
-| RLOO K=2 | rloo-k2 | finished | 3364 | 1.50 | advantage estimator rloo, K=2, beta 0.08 | Source notes say accuracy was zero/unclear | 0.000 | 0.000 | -0.625 | 0.000 | exact 0.000, approx -2.500 | [link](https://wandb.ai/juliadima23-none/tunix/runs/xfxe4wfj) |
+| RLOO K=2 | rloo-k2 | finished | 3364 | 1.50 | advantage estimator rloo, K=2, beta 0.08 | 64-example evals at steps 2000/2500/3000/3364 all 0/64; full step 3364 eval 0/1319, acc 0.00%, partial 0.00%, format 0.00% | 0.000 | 0.000 | -0.625 | 0.000 | exact 0.000, approx -2.500 | [link](https://wandb.ai/juliadima23-none/tunix/runs/xfxe4wfj) |
 | RLOO K=4 half-compute | rloo-k4-halfcompute | finished | 1682 | 1.59 | rloo, K=4, NUM_BATCHES 1869, beta 0.08 | 35/64, acc 54.69%, partial 60.94%, format 89.06% | 0.042 | 0.178 | 1.673 | 1.241 | exact 2.563, approx 2.076 | [link](https://wandb.ai/juliadima23-none/tunix/runs/ah5b2rex) |
 | RLOO K=4 reduced format rewards | clean-cosmos-22 | finished | 1682 | 1.70 | rloo, K=4, NUM_BATCHES 1869, beta 0.08, reduced format rewards | 33/64 acc 51.56%; full 669/1319, acc 50.72%, partial 54.36%, format 88.48% | 0.062 | 0.129 | 1.080 | 1.205 | exact 1.309, approx 1.047 | [link](https://wandb.ai/juliadima23-none/tunix/runs/4l9te5og) |
 | RLOO K=4 3k changed/reduced format rewards | apricot-yogurt-24 | finished | 3364 | 7.53 | rloo, K=4, NUM_BATCHES 3738, beta 0.08, exact format 1.0, approximate format removed | 82/1319, acc 6.22%, partial 6.37%, format 11.75% | 0.272 | 0.488 | 0.869 | 1.143 | exact 0.678 | [link](https://wandb.ai/juliadima23-none/tunix/runs/xavj511i) |
@@ -111,6 +111,7 @@ Full-test top results after all queue experiments:
 | 4 | `rloo-k8-normalized` | `735/1319`, `55.72%` acc, `58.15%` partial, `88.17%` format | Best RLOO K=8 normalized result. |
 | 5 | `grpo-k8-beta-004-seed2` | `734/1319`, `55.65%` acc, `58.38%` partial, `90.83%` format | Robustness repeat. |
 | 6 | `rloo-k4-beta-005` | `698/1319`, `52.92%` acc, `55.95%` partial, `90.14%` format | Previous best full-test result. |
+| - | `rloo-k2` | `0/1319`, `0.00%` acc, `0.00%` partial, `0.00%` format | Collapsed completely; included as a failure-mode reference, not a contender. |
 
 Older 64-example eval highlights:
 
