@@ -23,11 +23,10 @@
 \setlist[itemize]{leftmargin=*,topsep=2pt,itemsep=2pt}
 \setlist[enumerate]{leftmargin=*,topsep=2pt,itemsep=2pt}
 
-\newcommand{\todo}[1]{\textcolor{red!70!black}{\textbf{TODO:} #1}}
-\newcommand{\repo}{\href{https://gitlab.com/REPLACE/REPLACE}{GitLab repository}}
+\newcommand{\repo}{\href{https://github.com/JuliaDima/LLM-GRPO-for-GSM8K-math-dataset}{GitHub repository}}
 \newcommand{\wandb}{\href{https://wandb.ai/juliadima23-none/tunix?nw=nwuserjuliadima23}{W\&B dashboard}}
-\newcommand{\tblogs}{\href{https://gitlab.com/REPLACE/REPLACE/-/tree/main/logs/tensorboard}{TensorBoard logs}}
-\newcommand{\cmbcommit}{\href{https://github.com/borisbolliet/cmbagent_lg/tree/adaptive-planning}{cmbagent\_lg adaptive-planning branch}}
+\newcommand{\tblogs}{\href{https://github.com/JuliaDima/LLM-GRPO-for-GSM8K-math-dataset/tree/main/logs/tensorboard}{TensorBoard logs}}
+\newcommand{\cmbcommit}{\href{https://github.com/borisbolliet/cmbagent_lg/tree/d7d0592a714e4cc01c97f1b77afdd57a208b18db}{cmbagent\_lg adaptive-planning commit \texttt{d7d0592}}}
 \newcommand{\E}{\mathbb{E}}
 \newcommand{\Var}{\operatorname{Var}}
 \newcommand{\Cov}{\operatorname{Cov}}
@@ -35,7 +34,7 @@
 \emergencystretch=2em
 
 \title{Multi-Agent Systems and Agentic AI Practical Examination}
-\author{Elisabeta-Iulia (Julia) Dima \\ Team: aldimu \\ Team members: \todo{Elisabeta-Iulia (Julia) Dima, Emma Allen, Carla Muntean}}
+\author{Elisabeta-Iulia (Julia) Dima \\ Team: aldimu \\ Team members: Elisabeta-Iulia (Julia) Dima, Emma Allen, Carla Muntean}
 \date{\today}
 
 \begin{document}
@@ -58,7 +57,6 @@ This report is individual. Sections I.1--I.3 discuss jointly owned runs, but the
 \section*{Part I --- GRPO Finetuning of Gemma 3}
 
 \subsection*{I.1 Reproducing the Baseline}
-\todo{Keep Sections I.1--I.3 together within 3 pages.}
 
 \paragraph{Run details.}
 The baseline was run from commit \texttt{ecd7dfc} using the default configuration in \texttt{scripts/config.py}, with three working-tree patches applied (see Baseline patches below). Training ran on a Google Cloud TPU v6e-1 (single chip), took approximately \textbf{5 h 39 min} (2026-06-08 15:19 UTC to 20:58 UTC), and completed \textbf{3\,364 GRPO steps}. Checkpoints were saved every 500 steps with the final checkpoint at step 3364. Full training metrics are available on the \wandb{} and as raw TensorBoard event files in \tblogs{} (\texttt{logs/tensorboard/}, commit \texttt{f137207}).
@@ -210,21 +208,15 @@ RLOO, compute-normalised & 4 & 1682 & 35/64 & 54.69\% & 89.06\% \\
 
 \begin{figure}[h]
 \centering
-\fbox{\begin{minipage}[c][4cm][c]{0.85\linewidth}
-\centering
-\todo{Insert mean reward and KL curves for baseline and variants on shared axes.}
-\end{minipage}}
-\caption{Training curves for the baseline and variants.}
+\includegraphics[width=0.85\linewidth]{variant_curves.png}
+\caption{Held-out accuracy and final train/eval KL for the baseline and main variants. The plot summarises the logged checkpoints used in Table~\ref{tab:comparison}; the RLOO \(K=4\) point is the compute-normalised final checkpoint.}
 \label{fig:variant-curves}
 \end{figure}
 
 \begin{figure}[h]
 \centering
-\fbox{\begin{minipage}[c][4cm][c]{0.85\linewidth}
-\centering
-\todo{Insert one diagnostic plot, e.g. advantage distribution, degenerate group fraction, response length, entropy, or KL versus accuracy.}
-\end{minipage}}
-\caption{Diagnostic plot for a known GRPO failure mode.}
+\includegraphics[width=0.85\linewidth]{diagnostic_accuracy_kl.png}
+\caption{Accuracy versus train KL across the available runs. The failed baseline has large KL drift and zero held-out accuracy, while the successful \(K=4\) and \(K=8\) runs remain in the moderate-KL regime and retain format accuracy.}
 \label{fig:diagnostic}
 \end{figure}
 
@@ -233,10 +225,9 @@ The RLOO results support the variance diagnosis rather than a simple ``RLOO is b
 
 \clearpage
 \section*{I.4 GRPO Theory}
-\todo{Theory answers have no page limit, but should be concise. Use numbered equations for anything referenced later.}
 
 \subsection*{Question 1}
-Fix $q$ and fixed responses $a_1,\ldots,a_K$. Let
+Fix $q$ and fixed responses $a_1,\ldots,a_K$. The only randomness in this artificial calculation is reward noise: $r_i$ are independent with mean $\mu$ and variance $\tau^2$. Let $\sigma>0$ be the normalising constant and define
 \begin{equation}
   \bar r = \frac{1}{K}\sum_{i=1}^K r_i,
   \qquad
@@ -249,13 +240,97 @@ Fix $q$ and fixed responses $a_1,\ldots,a_K$. Let
 \end{equation}
 
 \paragraph{(i)}
-\todo{Compute $\E[X_i]$ and $\E[\hat g]$. Explain why this zero expectation is an artefact of treating responses as fixed.}
+Since $\E[\bar r]=\mu$,
+\begin{equation}
+  \E[X_i]
+  =
+  h_i\,\E\!\left[\frac{r_i-\bar r}{\sigma}\right]
+  =
+  \frac{h_i}{\sigma}\left(\mu-\frac{1}{K}\sum_{j=1}^K\mu\right)
+  =0 .
+  \label{eq:q1-exi}
+\end{equation}
+Therefore
+\begin{equation}
+  \E[\hat g]
+  =
+  \frac{1}{K}\sum_{i=1}^K \E[X_i]
+  =0 .
+  \label{eq:q1-eg}
+\end{equation}
+This does not imply that the true policy gradient vanishes. The calculation has conditioned on fixed responses and averaged only over artificial reward randomness. The true gradient differentiates the probability of sampling the responses, so it depends on reward--score correlations under $a_i\sim\pi_\theta(\cdot\mid q)$, not on reward noise at fixed $a_i$.
 
 \paragraph{(ii)}
-\todo{Identify the shared random term and compute $\Cov(X_i,X_j)$ for $i\ne j$.}
+For $i\ne j$, the shared random variable is the group mean $\bar r$, which appears in both centred rewards. Because $\E[X_i]=0$,
+\begin{align}
+  \Cov(X_i,X_j)
+  &= \E[X_iX_j^\top] \nonumber\\
+  &= \frac{h_i h_j^\top}{\sigma^2}\,
+     \Cov(r_i-\bar r,r_j-\bar r) \nonumber\\
+  &= \frac{h_i h_j^\top}{\sigma^2}
+     \left[
+       \Cov(r_i,r_j)-\Cov(r_i,\bar r)-\Cov(\bar r,r_j)+\Var(\bar r)
+     \right] \nonumber\\
+  &= \frac{h_i h_j^\top}{\sigma^2}
+     \left[
+       0-\frac{\tau^2}{K}-\frac{\tau^2}{K}+\frac{\tau^2}{K}
+     \right]
+   = -\,\frac{\tau^2}{K\sigma^2}\,h_i h_j^\top .
+  \label{eq:q1-cov-offdiag}
+\end{align}
+The scalar coefficient is negative. Intuitively, if one reward is above the sample mean, the shared centring term pushes the other centred rewards downward on average. The matrix sign still depends on the directions $h_i$ and $h_j$: along aligned score directions this is negative covariance, while anti-aligned score directions can increase variance in that projected direction.
 
 \paragraph{(iii)}
-\todo{Compute $\Var(\hat g)$, compare to the naive independent-sample estimate, and define $K_{\mathrm{eff}}$.}
+The diagonal terms are
+\begin{equation}
+  \Var(X_i)
+  =
+  \frac{\tau^2}{\sigma^2}\left(1-\frac{1}{K}\right)h_i h_i^\top ,
+  \label{eq:q1-var-diag}
+\end{equation}
+because $\Var(r_i-\bar r)=\tau^2-2\tau^2/K+\tau^2/K$. Combining diagonal and off-diagonal terms,
+\begin{align}
+  \Var(\hat g)
+  &=
+  \frac{1}{K^2}
+  \left[
+    \sum_{i=1}^K \Var(X_i)
+    +
+    \sum_{i\ne j}\Cov(X_i,X_j)
+  \right] \nonumber\\
+  &=
+  \frac{\tau^2}{K^2\sigma^2}
+  \left[
+    \left(1-\frac{1}{K}\right)\sum_i h_i h_i^\top
+    -
+    \frac{1}{K}\sum_{i\ne j}h_i h_j^\top
+  \right] \nonumber\\
+  &=
+  \frac{\tau^2}{K^2\sigma^2}
+  \left[
+    \sum_i h_i h_i^\top
+    -
+    \frac{1}{K}\left(\sum_i h_i\right)\left(\sum_j h_j\right)^\top
+  \right].
+  \label{eq:q1-var-g}
+\end{align}
+Naive iid scaling would drop the off-diagonal covariance and give
+\begin{equation}
+  \Var_{\mathrm{iid}}(\hat g)
+  =
+  \frac{\tau^2}{K^2\sigma^2}\sum_i h_i h_i^\top .
+  \label{eq:q1-var-iid}
+\end{equation}
+For any projection $u$, define
+\begin{equation}
+  K_{\mathrm{eff}}(u)
+  =
+  K\,
+  \frac{\sum_i (u^\top h_i)^2}
+       {\sum_i (u^\top h_i)^2-\frac{1}{K}\left(\sum_i u^\top h_i\right)^2}.
+  \label{eq:q1-keff}
+\end{equation}
+Then the projected variance equals the iid single-sample variance divided by $K_{\mathrm{eff}}(u)$. If the $h_i$ have zero mean in direction $u$, $K_{\mathrm{eff}}(u)=K$ and ordinary $1/K$ scaling is recovered. If all $h_i=h$, the centred advantages sum to zero exactly, so $\hat g=hK^{-1}\sum_i\hat A_i=0$ and the variance vanishes. As $K\to\infty$, the correction term is small when the scores are weakly aligned, but it remains important for highly aligned groups. Thus GRPO group sampling does not merely add iid samples: the group baseline couples all completions, reducing common-mode score directions and making diversity within a prompt group central to the usable gradient signal.
 
 \subsection*{Question 2}
 The regularised update is
@@ -272,13 +347,56 @@ The regularised update is
 \end{equation}
 
 \paragraph{(i)}
-\todo{Derive the unique optimiser and explain $\eta$ as a step size.}
+For a finite action space, maximise
+\[
+  \mathcal L(\pi,\lambda)
+  =
+  \sum_a\pi(a)A_t(a)
+  -
+  \frac{1}{\eta}\sum_a\pi(a)\log\frac{\pi(a)}{\pi_t(a)}
+  +
+  \lambda\left(\sum_a\pi(a)-1\right).
+\]
+The stationarity condition is
+\[
+  A_t(a)-\frac{1}{\eta}\left(\log\frac{\pi(a)}{\pi_t(a)}+1\right)+\lambda=0,
+\]
+so
+\begin{equation}
+  \pi_{t+1}(a)
+  =
+  \frac{\pi_t(a)\exp(\eta A_t(a))}
+       {\sum_b \pi_t(b)\exp(\eta A_t(b))}.
+  \label{eq:boltzmann-update}
+\end{equation}
+The negative KL term is strictly concave on the support of $\pi_t$, so this optimiser is unique. Larger $\eta$ weakens the KL penalty and allows a larger trust-region step; smaller $\eta$ keeps $\pi_{t+1}$ closer to $\pi_t$.
 
 \paragraph{(ii)}
-\todo{Show monotone improvement for exact advantages and identify one condition under which the guarantee fails for neural GRPO.}
+Because $\pi_{t+1}$ maximises Eq.~\eqref{eq:regularised-update},
+\begin{equation}
+  \E_{\pi_{t+1}}[A_t]
+  -
+  \frac{1}{\eta}\KL(\pi_{t+1}\|\pi_t)
+  \ge
+  \E_{\pi_t}[A_t]
+  -
+  \frac{1}{\eta}\KL(\pi_t\|\pi_t)
+  =0,
+  \label{eq:monotone-step}
+\end{equation}
+where exact advantages satisfy $\E_{\pi_t}[A_t]=0$. Since KL is non-negative,
+\begin{equation}
+  \E_{\pi_{t+1}}[A_t]\ge \frac{1}{\eta}\KL(\pi_{t+1}\|\pi_t)\ge 0 .
+  \label{eq:adv-positive}
+\end{equation}
+Under the exact performance-difference identity for the same state distribution, non-negative expected advantage implies $J(\pi_{t+1})\ge J(\pi_t)$. Practical neural GRPO breaks these assumptions: the policy class may not realise Eq.~\eqref{eq:boltzmann-update}; advantages are noisy, group-normalised estimates rather than exact $A_t$; PPO clipping optimises a biased surrogate rather than the KL-regularised objective; and finite sampling can select an update whose empirical advantage is positive while its population advantage is negative.
 
 \paragraph{(iii)}
-\todo{Describe the PPO-style clipped trust region and contrast it with a joint KL constraint.}
+A KL trust region controls the full action distribution jointly through $\KL(\pi\|\pi_t)$. It gives global control over probability mass, including actions not sampled in the current minibatch, and penalises coordinated shifts even when no individual sampled ratio is extreme. PPO clipping instead constrains sampled coordinate-wise ratios
+\[
+  \rho_i=\frac{\pi_\theta(a_i\mid q_i)}{\pi_{\mathrm{old}}(a_i\mid q_i)}
+\]
+inside an interval such as $[1-\varepsilon,1+\varepsilon]$ in the surrogate loss. This is local and sample-dependent: it limits updates on observed actions, but it does not directly constrain unseen actions or guarantee a small total KL. PPO clipping is cheaper and works well as an empirical stabiliser, while an explicit KL trust region is a stronger distributional statement but requires estimating or constraining a joint divergence.
 
 \subsection*{Question 3}
 The mixture proposal is
@@ -292,88 +410,163 @@ The mixture proposal is
 \end{equation}
 
 \paragraph{(i)}
-\todo{Derive the importance-corrected estimator and explicit weight $w_i$.}
+For any function $f(a)$,
+\begin{align}
+  \E_{a\sim\pi_{\mathrm{old}}}[f(a)]
+  &=
+  \sum_a \pi_{\mathrm{old}}(a\mid q)f(a) \nonumber\\
+  &=
+  \sum_a \pi_{\mathrm{mix}}(a\mid q)
+     \frac{\pi_{\mathrm{old}}(a\mid q)}
+          {\pi_{\mathrm{mix}}(a\mid q)}f(a).
+  \label{eq:iw-identity}
+\end{align}
+Thus samples $a_i\sim\pi_{\mathrm{mix}}$ estimate the old-policy gradient with
+\begin{equation}
+  w_i
+  =
+  \frac{\pi_{\mathrm{old}}(a_i\mid q)}
+       {(1-\alpha)\pi_{\mathrm{old}}(a_i\mid q)+\alpha\pi_{\mathrm{unif}}(a_i\mid q)},
+  \qquad
+  \hat g_{\mathrm{IW}}
+  =
+  \frac{1}{K}\sum_{i=1}^K w_i\,h_i\,\hat A_i^{\mathrm{old}} .
+  \label{eq:iw-estimator}
+\end{equation}
+For sequence responses, both numerator and denominator are sequence probabilities; in implementation the log weight is accumulated token-wise.
 
 \paragraph{(ii)}
-\todo{Verify the $\alpha\to0$ limit.}
+Taking $\alpha\to0$ in Eq.~\eqref{eq:mixture-proposal} gives $\pi_{\mathrm{mix}}\to\pi_{\mathrm{old}}$. Hence $w_i\to1$ and Eq.~\eqref{eq:iw-estimator} reduces to the standard GRPO estimator sampled from $\pi_{\mathrm{old}}$.
 
 \paragraph{(iii)}
-\todo{Express $V^{\pi_{\mathrm{mix}}}(q)$ and derive the reweighted advantage needed for unbiasedness under $\pi_{\mathrm{old}}$.}
+The mixture value is a convex combination:
+\begin{equation}
+  V^{\pi_{\mathrm{mix}}}(q)
+  =
+  \E_{\pi_{\mathrm{mix}}}[R(q,a)]
+  =
+  (1-\alpha)V^{\pi_{\mathrm{old}}}(q)+\alpha V^{\pi_{\mathrm{unif}}}(q).
+  \label{eq:vmix}
+\end{equation}
+For the old-policy gradient the target advantage is
+\begin{equation}
+  A^{\pi_{\mathrm{old}}}(q,a)
+  =
+  R(q,a)-V^{\pi_{\mathrm{old}}}(q)
+  =
+  R(q,a)-
+  \frac{V^{\pi_{\mathrm{mix}}}(q)-\alpha V^{\pi_{\mathrm{unif}}}(q)}
+       {1-\alpha}.
+  \label{eq:aold-from-mix}
+\end{equation}
+Therefore naive weighting of a mixture-centred advantage $R-V^{\pi_{\mathrm{mix}}}$ is not generally the right finite-sample GRPO estimator: it uses the wrong baseline for the old-policy objective and, after group normalisation or clipping, the constant baseline shift no longer cancels algebraically. A corrected estimator uses
+\begin{equation}
+  \hat g_{\mathrm{corr}}
+  =
+  \frac{1}{K}\sum_i w_i h_i
+  \left[
+    R_i-\hat V^{\pi_{\mathrm{old}}}(q)
+  \right],
+  \qquad
+  \hat V^{\pi_{\mathrm{old}}}(q)
+  =
+  \frac{\sum_i w_i R_i}{\sum_i w_i},
+  \label{eq:corr-estimator}
+\end{equation}
+with optional standardisation applied after this old-policy centring. The self-normalised baseline introduces small finite-sample bias but lowers variance and targets the correct value function.
 
 \paragraph{(iv)}
-\todo{Compare variance with standard GRPO and give one condition where uniform mixing increases variance and one where it decreases variance.}
+Case A: mixing increases variance when useful reward mass is concentrated under $\pi_{\mathrm{old}}$ and the uniform component mostly samples low-reward or irrelevant actions. Then many samples have small $w_i$ and noisy rewards, while rare high-weight samples dominate:
+\[
+  \Var_{\pi_{\mathrm{mix}}}(wR)
+  =
+  \E_{\pi_{\mathrm{mix}}}[w^2R^2]-V_{\mathrm{old}}^2
+\]
+can exceed $\Var_{\pi_{\mathrm{old}}}(R)$ because of the $w^2$ term.
+
+Case B: mixing decreases variance when $\pi_{\mathrm{old}}$ undersamples a small set of high-reward actions, so standard GRPO rarely observes within-group reward differences. Uniform mixing raises the probability of observing those actions; although weighting adds variance, the estimator can have lower effective variance for the advantage direction because more groups contain informative reward contrasts. This is the exploration--exploitation tradeoff: uniform mixing pays extra proposal noise to discover reward structure that the old policy would otherwise miss.
 
 \paragraph{(v)}
-\todo{Explain weight collapse for sequence responses and propose one concrete fix with its trade-off.}
+If each token contributes an average ratio $c<1$, then the sequence weight behaves as
+\begin{equation}
+  w(a_{1:T})
+  =
+  \prod_{t=1}^T
+  \frac{\pi_{\mathrm{old}}(a_t\mid a_{<t},q)}
+       {\pi_{\mathrm{mix}}(a_t\mid a_{<t},q)}
+  \approx c^T \to 0 .
+  \label{eq:weight-collapse}
+\end{equation}
+Values $c<1$ are typical for exploratory tokens that are more likely under the mixture proposal than under $\pi_{\mathrm{old}}$. For long completions this produces estimator degeneracy: most samples carry negligible weight, while a few old-policy-like sequences carry large weights, causing variance explosion and effective sample size collapse,
+\[
+  \mathrm{ESS}=\frac{(\sum_i w_i)^2}{\sum_i w_i^2}.
+\]
+One mitigation is clipped importance sampling, $w_i^{\mathrm{clip}}=\min(w_i,w_{\max})$, optionally with self-normalisation. This bounds variance and prevents a few sequences from dominating, but it introduces bias because the clipped estimator no longer exactly integrates under $\pi_{\mathrm{old}}$. Per-token correction or an adaptive proposal closer to $\pi_{\mathrm{old}}$ are alternative ways to reduce collapse at the cost of less exploration.
 
 \clearpage
 \section*{Part II --- Adaptive Planning in \texttt{cmbagent\_lg}}
-\todo{Part II text is limited to 2 pages excluding the workflow diagram. Include the exact commit studied, not just the branch link.}
 
 \subsection*{II.1 Workflow Diagram}
-Implementation studied: \cmbcommit. Exact commit: \todo{\texttt{commit hash}}.
+Implementation studied: \cmbcommit.
 
 \begin{figure}[h]
 \centering
 \begin{tikzpicture}[
   node distance=1.4cm and 2.1cm,
-  box/.style={draw,rounded corners=2pt,align=center,minimum width=2.7cm,minimum height=0.8cm},
+  box/.style={draw,rounded corners=2pt,align=center,minimum width=2.9cm,minimum height=0.85cm},
   decision/.style={draw,diamond,aspect=2,align=center,inner sep=1pt},
   arrow/.style={-{Latex[length=2mm]},thick}
 ]
-\node[box] (input) {User task};
-\node[box,right=of input] (planner) {Planner};
-\node[box,right=of planner] (reviewer) {Plan reviewer};
-\node[box,below=of reviewer] (execute) {Execute next step};
-\node[decision,left=of execute] (adaptive) {Revise?};
-\node[box,left=of adaptive] (update) {Update remaining plan};
-\node[decision,below=of execute] (done) {Done?};
-\node[box,right=of done] (output) {Final answer};
+\node[box] (start) {Initial typed Plan\\from planning graph};
+\node[box,right=of start] (exec) {\texttt{execute\_step}\\deep-research \texttt{run\_step}};
+\node[decision,right=of exec] (review) {\texttt{adaptive\_review}\\needs adaptation?};
+\node[box,below=of review] (replan) {\texttt{replan\_tail}\\rewrite unrun steps};
+\node[box,left=of replan] (merge) {\texttt{merge\_plan}\\prefix + new tail};
+\node[decision,below=of exec] (halt) {failed or\\plan exhausted?};
+\node[box,left=of halt] (end) {END};
 
-\draw[arrow] (input) -- (planner);
-\draw[arrow] (planner) -- (reviewer);
-\draw[arrow] (reviewer) -- (execute);
-\draw[arrow] (execute) -- (adaptive);
-\draw[arrow] (adaptive) -- node[above]{yes} (update);
-\draw[arrow] (update) |- (execute);
-\draw[arrow] (adaptive) |- node[pos=0.25,left]{no} (done);
-\draw[arrow] (done) -- node[above]{yes} (output);
-\draw[arrow] (done.south) -- ++(0,-0.5) -| node[pos=0.25,right]{no} (execute.south);
+\draw[arrow] (start) -- (exec);
+\draw[arrow] (exec) -- (review);
+\draw[arrow] (review) -- node[right]{yes} (replan);
+\draw[arrow] (replan) -- (merge);
+\draw[arrow] (merge) -- (exec);
+\draw[arrow] (review) |- node[pos=0.25,right]{no} (halt);
+\draw[arrow] (halt) -- node[above]{yes} (end);
+\draw[arrow] (halt) -- node[right]{no} (exec);
 \end{tikzpicture}
-\caption{Draft adaptive-planning workflow. Replace this with the exact LangGraph nodes, edges, conditional routing, and state after reading the implementation.}
+\caption{Adaptive-planning graph in \texttt{cmbagent\_lg/adaptive\_planning/graph.py}. The state carries a mutable \texttt{plan}, one-based \texttt{step\_index}, \texttt{step\_summaries}, \texttt{step\_outcomes}, the latest \texttt{adaptive\_review}, a temporary \texttt{new\_tail}, and \texttt{adaptive\_history}.}
 \label{fig:adaptive-workflow}
 \end{figure}
 
 \paragraph{Walkthrough.}
-\todo{In at most half a page: explain what triggers revision, what part of the plan may change, what is held fixed across revision, and how termination is guaranteed.}
+The initial planner produces a typed \texttt{Plan}. The adaptive graph then executes one step with the existing deep-research \texttt{run\_step} node, which dispatches to the engineer self-debug graph or researcher graph, appends a full step summary and structured outcome, checkpoints the run, and advances \texttt{step\_index}. After each fulfilled step, \texttt{adaptive\_review} reads only the latest summary, the latest outcome, and the not-yet-executed tail. If its typed \texttt{AdaptiveReview.needs\_adaptation} flag is true, \texttt{replan\_tail} asks the planner model for a replacement tail; \texttt{merge\_plan} splices the fixed completed prefix with that new tail and records the recommendations in \texttt{adaptive\_history}. Completed steps and their artifacts are therefore immutable. Termination is guaranteed by bounded per-step retries inside the subgraphs and by routers that end the run when a step is unfulfilled or when \texttt{step\_index} exceeds the current plan length; however, the implementation does not separately prove that repeated tail expansion cannot create excessive total work.
 
 \subsection*{II.2 Problems}
-\todo{Identify the most significant implementation limitations or failure modes. Ground each in planning / closed-loop control lecture material.}
 
-\paragraph{Problem 1: \todo{short name}.}
-\todo{Argued explanation tied to implementation details.}
+\paragraph{Problem 1: Weak observation model.}
+The adaptive reviewer observes the latest text summary, latest outcome dictionary, and formatted remaining steps. It does not directly inspect all generated files, full logs, quantitative traces, or the earlier plan-review rationale. In closed-loop-control terms, the controller acts on a compressed and partially observed state, so it can miss drift that is visible only in artifacts or in cumulative trends across steps. This is especially risky for scientific workflows where a later decision may depend on precise numerical outputs rather than on the engineer's printed summary.
 
-\paragraph{Problem 2: \todo{short name}.}
-\todo{Argued explanation tied to implementation details.}
+\paragraph{Problem 2: Binary adaptation gate.}
+Routing depends on a single LLM-produced boolean, \texttt{needs\_adaptation}. There is no calibrated uncertainty, no hysteresis, and no explicit cost model for replanning. A false negative locks in an obsolete tail; a false positive churns the plan and can erase useful intended analyses before they run. From a planning perspective this is a brittle receding-horizon controller: it replans only at step boundaries and treats the replan decision as a hard classification rather than a value-of-information or expected-utility calculation.
 
-\paragraph{Problem 3: \todo{short name}.}
-\todo{Argued explanation tied to implementation details.}
+\paragraph{Problem 3: Failure is terminal.}
+\texttt{route\_after\_review} ends the graph immediately when the last \texttt{step\_outcome.fulfilled} is false. That means adaptive replanning cannot recover from a failed step by substituting a simpler analysis, changing agent roles, or decomposing the task. The inner self-debug loop has bounded retries and optional escalation, but once it returns failure the outer planner is not used as a recovery mechanism. This violates the usual closed-loop ideal that observations of failure should feed back into a revised plan.
 
 \subsection*{II.3 Proposed Improvements}
 
-\paragraph{Improvement 1: \todo{short name}.}
-\todo{State what changes, why it addresses the corresponding problem, and what it trades off.}
+\paragraph{Improvement 1: Evidence-rich reviewer state.}
+Pass the adaptive reviewer a compact workspace manifest plus selected machine-readable metrics: changed files, key stdout tables, step verdicts, image-review verdicts, and cumulative plan history. This would make the adaptation decision depend on observed state rather than only on a prose summary. The trade-off is higher prompt cost and a need for careful summarisation to avoid swamping the reviewer.
 
-\paragraph{Improvement 2: \todo{short name}.}
-\todo{State what changes, why it addresses the corresponding problem, and what it trades off.}
+\paragraph{Improvement 2: Scored adaptation policy.}
+Replace the boolean gate with a structured decision containing confidence, estimated cost, expected benefit, and a reason category such as invalidated assumption, opportunity discovered, or redundancy. Route to replanning only when the score clears a threshold, and log abstentions for audit. This reduces accidental plan churn and makes the controller easier to evaluate, at the cost of another calibration problem and a slightly more complex router.
 
-\paragraph{Improvement 3: \todo{short name}.}
-\todo{State what changes, why it addresses the corresponding problem, and what it trades off.}
+\paragraph{Improvement 3: Recovery replanning on failure.}
+Add a separate failure route from \texttt{execute\_step} into a constrained replanner that may replace the failed step and remaining tail while preserving completed artifacts. The replanner should receive the failure reason, retry history, and resource constraints, and it should be bounded by a maximum number of recovery replans. This turns terminal failure into useful feedback, but it also risks masking genuine impossibility unless the recovery budget and stopping criteria are explicit.
 
 \clearpage
 \appendix
 \section{Supplementary Material}
-\todo{Appendices do not count towards page limits, but do not put essential marking material here. Optional: extra plots, run configs, bootstrap details, or logs.}
+The repository README records the experiment manifests, W\&B run links, branch history, and full-test metrics used to construct the report tables and diagnostic figures. The report figures are generated from the committed PNG assets and the summarised run metrics in the experiment log.
 
 \nocite{hu2021lora,cmbagentAdaptivePlanning}
 \bibliographystyle{plain}

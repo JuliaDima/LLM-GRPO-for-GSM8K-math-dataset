@@ -1,4 +1,4 @@
-# Agentic AI Report Draft
+# Agentic AI Report
 
 Build the PDF from this directory with:
 
