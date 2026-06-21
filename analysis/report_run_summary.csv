@@ -1,0 +1,11 @@
+run,estimator,K,beta,lr,seed,steps,rollout_budget,correct,n_test,accuracy_pct,format_pct,wandb_id
+base_model,none,0,0,0,42,0,0,622,1319,47.16,4.55,
+baseline_k2,grpo,2,0.08,3e-6,42,3364,6728,82,1319,6.22,11.75,keeqqs5j
+grpo_k4,grpo,4,0.08,3e-6,42,1682,6728,651,1319,49.36,89.16,j3wgeecs
+grpo_k8,grpo,8,0.08,3e-6,42,841,6728,745,1319,56.48,88.93,t4sjv8aw
+rloo_k8_normalized,rloo,8,0.08,3e-6,42,841,6728,735,1319,55.72,88.17,dj9e80zy
+grpo_k8_beta_004,grpo,8,0.04,3e-6,42,841,6728,759,1319,57.54,91.89,h4or93lw
+grpo_k8_beta_012,grpo,8,0.12,3e-6,42,841,6728,729,1319,55.27,86.58,mbx4rs5b
+grpo_k8_beta_004_seed1,grpo,8,0.04,3e-6,1,841,6728,742,1319,56.25,93.33,xjjwx2uf
+grpo_k8_beta_004_seed2,grpo,8,0.04,3e-6,2,841,6728,734,1319,55.65,90.83,bdgto6gu
+grpo_k8_beta_004_seed3,grpo,8,0.04,3e-6,3,841,6728,644,1319,48.82,90.07,f5w759cd

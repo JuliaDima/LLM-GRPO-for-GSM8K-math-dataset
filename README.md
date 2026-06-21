@@ -11,7 +11,7 @@ Saved checkpoints/models can be found at [this Drive link](https://drive.google.
 ## Why This Layout
 
 The original work lived across several feature branches. This branch keeps one
-shared implementation in `tpu-2026-main/scripts/` and records general information abotu branches, experiments, and results.
+shared implementation in `tpu-2026-main/scripts/` and records branch provenance, experiment configurations, and verified results.
 
 ## Headline Results
 
@@ -92,171 +92,88 @@ Older 64-example eval highlights:
 | 5 | Length penalty | `29/64`, `45.31%` acc, `46.88%` partial, `78.12%` format | Format improved, exact accuracy dropped. |
 
 
-## Current Repository Layout
+## Evidence and Repository Layout
+
+The report presents a deliberately small decision path; this README retains the full
+ledger above. The evidence used directly in the PDF is committed as follows:
+
+| Evidence | Location |
+| --- | --- |
+| Report source and generated figures | `report/` |
+| Machine-readable report endpoints | `analysis/report_run_summary.csv` |
+| W&B scalar histories used in plots | `analysis/wandb_csvs/` |
+| Reproducible figure generator | `analysis/make_report_figures.py` |
+| Baseline TensorBoard events | `logs/tensorboard/` |
+| Experiment hypotheses/configurations | `experiments/` and `tpu-2026-main/scripts/run_experiment_queue.sh` |
+| Full checkpoints (too large for Git) | [Drive artifact folder](https://drive.google.com/drive/folders/13yJ-zTM099fuvW5ZOWcdRaDaEg3Sjt_M) |
+| Public run-level training logs | [W&B project](https://wandb.ai/juliadima23-none/tunix) |
 
 ```text
-README.md
-exam_2026_v2_questions.pdf
-logs/
-  rloo_k2_artifacts.zip
-  rloo_k4_halfcompute_artifacts.zip
-  tensorboard/
-report/
-  main.tex
-  training_curves.png
-  reward_breakdown.png
-tpu-2026-main/
-  scripts/
-    config.py
-    data.py
-    rewards.py
-    model.py
-    train.py
-    evaluate.py
-    chat.py
-    run_tmux.sh
-    run_experiment_queue.sh
-    eval_grpo_k8_sweeps.sh
-    eval_grpo_k8_beta004_seeds.sh
-    README.md
+analysis/                 # exported histories, endpoint table, analysis scripts
+experiments/              # named hypotheses and environment overrides
+logs/tensorboard/         # raw baseline TensorBoard events
+report/                   # submission LaTeX, bibliography, and figures
+tests/                    # experiment-manifest checks
+tpu-2026-main/scripts/    # training, evaluation, queue, and sweep entry points
 ```
 
-Queue artifacts from the final experiment run were bundled outside the repo at:
+## Experimental Design
 
-```text
-~/tpu-2026-runs/logs/experiment_queue_artifacts_20260614-154442.zip
-```
+The runs form a sequence of decisions rather than an undifferentiated sweep:
 
-That zip includes queue logs, per-run logs, eval logs/results, status markers,
-script snapshots, and checkpoint manifests. It intentionally excludes checkpoint
-weights because `~/tpu-2026-runs/ckpts` was about 7.3 GB.
+1. **Diagnose the baseline:** default GRPO with `K=2` learns shaping reward but
+   collapses full-test exact accuracy to 6.22%.
+2. **Test the group-signal hypothesis:** compare compute-normalised `K=4` and
+   `K=8`, then compare GRPO and RLOO at `K=8`. Every run samples 6,728
+   completions.
+3. **Tune locally, not globally:** sweep beta and learning rate only after
+   selecting `K=8`.
+4. **Test robustness:** repeat the selected `K=8`, beta=0.04 configuration at
+   seeds 1, 2, and 3 in addition to seed 42.
 
-## Branch Consolidation Notes
+This organization keeps negative results (RLOO `K=2`, reward shaping, stronger
+KL) available for diagnosis while preventing them from obscuring the controlled
+headline comparison.
 
-| Branch | What mattered | Current outcome |
-|--------|---------------|-----------------|
-| `origin/main` | Base Tunix/JAX scripts and original report assets. | Kept as the baseline project layout. |
-| `origin/feat/unify-experiments` | `experiments/` registry, `analysis/` W&B/CI scripts, tests, and the project-level README structure. | Not present in this checkout, but useful as the research-artifact template. |
-| `origin/rloo-advantage-estimator` | RLOO estimator support and K controls. | Integrated through `ADVANTAGE_ESTIMATOR`, `NUM_GENERATIONS`, and queue profiles. |
-| `origin/rloo-k4-reduced-format-rewards` | RLOO K=4 reduced-format reward run and result discussion. | Superseded by later full-test comparisons; previous best RLOO K=4 beta 0.05 remains in the benchmark table. |
-| `origin/beta_and_length_constraints` | Beta and length/reward-shaping experiments plus portable W&B behavior. | Beta is now env-configurable and swept in the queue; length penalty remains configurable. |
-| `origin/exp/stability-tuning` | Conservative GRPO settings such as lower LR / higher beta. | Logged in earlier experiment notes; not the winning path. |
-| `origin/experiment-queue-runner` / `experiment-queue-runner` | Sequential tmux experiment queue, full-test comparisons, GRPO K=8 sweeps, and seed robustness checks. | Current branch. This is where the latest results were produced. |
+## Reproduction
 
-## Running Experiments on This Branch
-
-Single training run:
-
-```bash
-cd tpu-2026-main/scripts
-./run_tmux.sh
-```
-
-Named queue profile:
+Run a named experiment queue on the TPU:
 
 ```bash
 cd tpu-2026-main/scripts
 ./run_experiment_queue.sh compare
-./run_experiment_queue.sh auto
+./run_experiment_queue.sh grpo-k8-followup
 ./run_experiment_queue.sh grpo-k8-beta004-seeds
 ```
 
-Full-test evaluation of a checkpoint:
+Evaluate the full held-out test set and write summary/per-prompt artifacts:
 
 ```bash
-cd tpu-2026-main/scripts
 NUM_TEST_BATCHES=1319 DATA_SOURCE=kaggle python evaluate.py \
-  --preset greedy \
-  --source kaggle \
+  --preset greedy --source kaggle \
   --ckpt-dir ~/tpu-2026-runs/ckpts/grpo-k8-beta-004/actor \
-  --step 841
+  --step 841 --out ../../experiments/grpo_k8_beta_004/eval_results/full_test
 ```
 
-See [tpu-2026-main/scripts/README.md](tpu-2026-main/scripts/README.md) for the
-actual queue sequence and final result tables.
-
-## Creating Research Artifacts
-
-The multi-agent reference repo was useful because it committed the evidence
-behind the claims. For this project, the evidence now lives in three places:
-
-| Artifact type | Location |
-|---------------|----------|
-| Human experiment notes | `/home/ext_iuliaelisa15_gmail_com/experiment_log.md` |
-| W&B export CSV/JSON | `/home/ext_iuliaelisa15_gmail_com/wandb_export/` |
-| Queue logs/evals/script snapshots | `~/tpu-2026-runs/logs/experiment_queue_artifacts_20260614-154442.zip` |
-
-The local W&B export script used for this work is
-`/home/ext_iuliaelisa15_gmail_com/export_wandb_runs.py`. It exports the project
-`juliadima23-none/tunix` into `project.csv`, `project_flat.csv`, and
-`project_runs.json`:
+Regenerate the report comparison figure from committed W&B histories:
 
 ```bash
-python /home/ext_iuliaelisa15_gmail_com/export_wandb_runs.py
+python analysis/make_report_figures.py
 ```
 
-The `origin/feat/unify-experiments` branch contains the cleaner artifact
-pipeline that should be merged if we want every run represented as a registry
-entry:
-
-```text
-experiments/*/config.env
-experiments/*/results.md
-analysis/fetch_wandb.py
-analysis/bootstrap_ci.py
-analysis/degenerate_groups.py
-tests/test_experiment_manifests.py
-```
-
-Once those folders are merged, the intended workflow is:
-
-1. Export W&B time-series CSVs:
-
-```bash
-python analysis/fetch_wandb.py --project ENTITY/PROJECT
-```
-
-2. Generate per-prompt eval artifacts from checkpoints:
-
-```bash
-cd tpu-2026-main/scripts
-python evaluate.py \
-  --preset greedy \
-  --source kaggle \
-  --ckpt-dir ~/tpu-2026-runs/ckpts/grpo-k8-beta-004/actor \
-  --step 841 \
-  --out ../../experiments/grpo_k8_beta_004/eval_results/full_test_s841
-```
-
-3. Compute uncertainty from per-prompt CSVs:
-
-```bash
-python analysis/bootstrap_ci.py
-```
-
-4. Diagnose zero-signal reward groups from W&B CSVs:
-
-```bash
-python analysis/degenerate_groups.py
-```
-
+To refresh W&B histories, authenticate locally and use
+`analysis/fetch_wandb.py`; explicit display-name mappings are documented in
+`analysis/README.md`.
 
 ## Validation
 
-Checks used on this branch:
-
 ```bash
-python3 -m py_compile tpu-2026-main/scripts/config.py tpu-2026-main/scripts/data.py tpu-2026-main/scripts/train.py
-python3 -m py_compile tpu-2026-main/scripts/evaluate.py
+python3 -m py_compile tpu-2026-main/scripts/*.py analysis/*.py
 bash -n tpu-2026-main/scripts/run_tmux.sh
+bash -n tpu-2026-main/scripts/run_experiment.sh
 bash -n tpu-2026-main/scripts/run_experiment_queue.sh
 bash -n tpu-2026-main/scripts/eval_grpo_k8_sweeps.sh
 bash -n tpu-2026-main/scripts/eval_grpo_k8_beta004_seeds.sh
-```
-
-If `analysis/` and `tests/` are merged from `origin/feat/unify-experiments`, add:
-
-```bash
-python3 -m py_compile analysis/fetch_wandb.py analysis/bootstrap_ci.py analysis/degenerate_groups.py
 python3 -m unittest discover -s tests
+cd report && pdflatex main.tex && bibtex main && pdflatex main.tex && pdflatex main.tex
 ```

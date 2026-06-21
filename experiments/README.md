@@ -1,53 +1,44 @@
 # Experiment Registry
 
-This directory is the consolidated research log for the GRPO experiments in this
-repository. It mirrors the structure used by `multi_agents_project_dis-main`,
-but keeps the executable code shared in `tpu-2026-main/scripts/` so fixes are
-made once and experiment definitions stay small.
+This directory records hypotheses and exact environment overrides while keeping
+shared implementation in `tpu-2026-main/scripts/`. The complete endpoint table
+for runs selected into the report is `../analysis/report_run_summary.csv`; the
+root README contains the full run ledger and clickable W&B links.
 
-Each experiment directory contains:
+## Decision Structure
 
-- `config.env`: exact environment overrides for `tpu-2026-main/scripts/run_experiment.sh`
-- `results.md`: hypothesis, key config, current evaluation status, and reproduce commands
+| Stage | Runs | Question |
+| --- | --- | --- |
+| Reproduction | `base_model`, `grpo_baseline_k2` | Does the shipped baseline reproduce, and how does it fail? |
+| Direct stabilisation | `length_penalty_k2`, `beta_012_k2` | Can reward shaping or a tighter KL budget rescue K=2? |
+| Estimator/group signal | `rloo_k2`, `rloo_k4_compute_normalized`, `rloo_k8_compute_normalized`, GRPO K=4/K=8 queue profiles | Is estimator choice or group size the dominant intervention at equal rollout compute? |
+| Local K=8 sweeps | beta 0.04/0.08/0.12 and LR 1e-6/3e-6/5e-6 queue profiles | Which local regularisation setting is strongest after K is selected? |
+| Robustness | beta=0.04 seeds 42/1/2/3 | Does the best single run survive training-seed variation? |
 
-Run an experiment from the TPU project scripts directory:
+## Running and Evaluating
+
+A directory with `config.env` can be launched with:
 
 ```bash
 cd tpu-2026-main/scripts
 ./run_experiment.sh ../../experiments/rloo_k4_compute_normalized/config.env
 ```
 
-Evaluate checkpoints with `evaluate.py`:
+The final matrix/sweep profiles are encoded in `run_experiment_queue.sh`:
 
 ```bash
-python evaluate.py --preset greedy --ckpt-dir /path/to/ckpts/actor --step 1682 --out eval_results/run_name
-python evaluate.py --preset greedy --no-restore --out eval_results/base
+./run_experiment_queue.sh compare
+./run_experiment_queue.sh grpo-k8-followup
+./run_experiment_queue.sh grpo-k8-beta004-seeds
 ```
 
-## Runs
+Evaluation should always preserve per-prompt evidence:
 
-| Experiment | Source branch | Status | Main change |
-| --- | --- | --- | --- |
-| `base_model` | `main` | Evaluated | Frozen Gemma-3 baseline |
-| `grpo_baseline_k2` | `main` | Evaluated | Original GRPO, K=2 |
-| `length_penalty_k2` | `rloo-k4-reduced-format-rewards` / `main` | Implemented, pending artifact | Optional capped length penalty |
-| `beta_012_k2` | `beta_and_length_constraints` | Implemented, pending artifact | Higher KL coefficient |
-| `rloo_k2` | `rloo-advantage-estimator` | Evaluated | RLOO advantage estimator, K=2 |
-| `rloo_k4_compute_normalized` | `rloo-advantage-estimator` | Evaluated | RLOO with K=4 and fewer batches |
-| `rloo_k8_compute_normalized` | new registered experiment | Pending run | RLOO with K=8 and quarter batches |
+```bash
+NUM_TEST_BATCHES=1319 DATA_SOURCE=kaggle python evaluate.py \
+  --preset greedy --source kaggle --ckpt-dir /path/to/actor --step STEP \
+  --out ../../experiments/NAME/eval_results/full_test
+```
 
-## Branch Consolidation Notes
-
-- `origin/rloo-k4-reduced-format-rewards` already pointed at `main`; its
-  controlled length-penalty implementation is preserved through configurable
-  reward settings.
-- `origin/beta_and_length_constraints` contained useful W&B metric plumbing and
-  a beta experiment, but also hardcoded a personal checkpoint path. The portable
-  behavior is represented here through `BETA=0.12` and env-driven checkpoint
-  settings.
-- `origin/rloo-advantage-estimator` is represented by `ADVANTAGE_ESTIMATOR=rloo`
-  and the RLOO result summaries.
-- `origin/Emma_Branch` only added local ignore-file changes and `.DS_Store`; no
-  model or experiment code was merged from that branch.
-
-check editing - emma
+`results.md` files distinguish completed evidence from hypotheses; absence of a
+checkpoint or per-prompt artifact must not be represented as a completed run.

@@ -1,97 +1,49 @@
-# Analysis Artifact Workflow
+# Analysis Evidence
 
-This folder turns completed runs into the evidence layer expected from a
-research-grade repo:
+This directory separates report claims from plotting code and external dashboards.
 
-- W&B CSVs for reward/KL/length/degenerate-group time series
-- `eval_results/` JSON + per-prompt CSV artifacts from checkpoint evaluation
-- bootstrap confidence intervals over held-out prompt correctness
-- degenerate-group analysis from W&B reward min/max logs
-- Markdown tables that can be copied into the root README or report
+| Artifact | Role |
+| --- | --- |
+| `report_run_summary.csv` | Full-test endpoints, seeds, configurations, and W&B IDs used in the report |
+| `wandb_csvs/` | Committed reward/KL/length histories exported from W&B |
+| `make_report_figures.py` | Deterministically generates `report/controlled_comparison.png` |
+| `fetch_wandb.py` | Refreshes scalar histories through the W&B API |
+| `bootstrap_ci.py` | Computes prompt-bootstrap CIs when per-prompt evaluation CSVs are available |
+| `degenerate_groups.py` | Measures equal-reward groups from exported min/max reward histories |
 
-## 1. Export W&B CSVs
-
-Run this wherever `wandb` is installed and authenticated. It does not use TPU
-compute.
-
-```bash
-python analysis/fetch_wandb.py \
-  --project ENTITY/PROJECT
-```
-
-By default, it reads each `experiments/*/config.env`, uses `WANDB_NAME` as the
-W&B display name, and writes CSVs under `analysis/wandb_csvs/`.
-
-If W&B display names differ from the local experiment names, pass explicit run
-mappings:
+## Reproduce the Report Figure
 
 ```bash
-python analysis/fetch_wandb.py \
-  --project ENTITY/PROJECT \
-  --run rloo_k4_compute_normalized=actual_wandb_display_name
+python analysis/make_report_figures.py
 ```
 
-## 2. Create `eval_results/`
+The trajectory x-axis is `_step * K`, i.e. sampled completions, so K=2/4/8
+runs are compared at the same rollout budget rather than at the same optimizer
+step. The diagnostic uses the mean of the final three logged train-KL values,
+not a cherry-picked minimum or maximum.
 
-Each trained checkpoint should be evaluated with `--out`, which writes:
+## Refresh Histories
 
-- `<prefix>_summary.json`
-- `<prefix>_per_prompt.csv`
-
-Example:
+After setting `WANDB_API_KEY`, run:
 
 ```bash
-cd tpu-2026-main/scripts
-python evaluate.py \
-  --preset greedy \
-  --source kaggle \
-  --ckpt-dir /tmp/content/ckpts_rloo_k4_compute_normalized/actor \
-  --step 1682 \
-  --out ../../experiments/rloo_k4_compute_normalized/eval_results/rloo_k4_s1682
+python analysis/fetch_wandb.py --project juliadima23-none/tunix \
+  --run grpo_k4=grpo-k4 \
+  --run grpo_k8=grpo-k8 \
+  --run rloo_k8_normalized=rloo-k8-normalized \
+  --run grpo_k8_beta_004=grpo-k8-beta-004 \
+  --run grpo_k8_beta_012=grpo-k8-beta-012
 ```
 
-For the base model:
+Additional seed/LR display-name mappings follow the same `local=display-name`
+format. The committed CSVs are the report's reproducible snapshot; refreshing
+W&B later must not silently alter submitted figures.
 
-```bash
-python evaluate.py \
-  --preset greedy \
-  --source kaggle \
-  --no-restore \
-  --out ../../experiments/base_model/eval_results/base
-```
+## Uncertainty
 
-## 3. Bootstrap Accuracy CIs
-
-Once `experiments/*/eval_results/*_per_prompt.csv` exists:
-
-```bash
-python analysis/bootstrap_ci.py
-```
-
-This writes `analysis/accuracy_ci.md`.
-
-## 4. Degenerate-Group Analysis
-
-After W&B CSVs are exported:
-
-```bash
-python analysis/degenerate_groups.py
-```
-
-This writes:
-
-- `analysis/degenerate_groups.csv`
-- `analysis/degenerate_groups_binned.csv`
-
-## 5. Strong Top-Level Narrative
-
-The root README should be updated only from verified artifacts:
-
-1. Use `experiments/*/results.md` for hypotheses and config provenance.
-2. Use `experiments/*/eval_results/*_summary.json` for headline metrics.
-3. Use `analysis/accuracy_ci.md` for uncertainty.
-4. Use `analysis/degenerate_groups.csv` for failure-mode diagnosis.
-5. Link or cite W&B CSVs from `analysis/wandb_csvs/` for training curves.
-
-This keeps the repo honest: implemented variants can be listed as pending, but
-accuracy claims should come from committed eval artifacts.
+The report uses four independent training seeds for the selected configuration
+(mean and sample SD), satisfying the coursework uncertainty requirement without
+pretending that prompt-level Bernoulli uncertainty captures training variance.
+Future evaluations should retain `evaluate.py --out` per-prompt CSVs, after
+which `python analysis/bootstrap_ci.py` provides complementary prompt-bootstrap
+intervals.
