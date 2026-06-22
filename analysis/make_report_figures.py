@@ -23,6 +23,16 @@ RUNS = {
     "grpo_k8_beta_012": (r"GRPO, K=8, $\beta=.12$", 8, "#7f7f7f", ":"),
 }
 
+# The beta=.12 endpoint remains in panel (c) and Table 2; omitting its
+# trajectory avoids a redundant sixth line in the history panels.
+HISTORY_TAGS = [
+    "baseline_k2",
+    "grpo_k4",
+    "grpo_k8",
+    "rloo_k8_normalized",
+    "grpo_k8_beta_004",
+]
+
 
 def read_history(tag: str) -> dict[str, np.ndarray]:
     path = CSV_DIR / f"wandb_{tag}.csv"
@@ -53,9 +63,16 @@ def main() -> None:
         "xtick.labelsize": 9.5,
         "ytick.labelsize": 9.5,
     })
-    fig, axes = plt.subplots(1, 3, figsize=(10.8, 4.2), dpi=220)
+    fig = plt.figure(figsize=(10.8, 6.4), dpi=220)
+    grid = fig.add_gridspec(2, 4, hspace=0.45, wspace=0.55)
+    axes = [
+        fig.add_subplot(grid[0, 0:2]),
+        fig.add_subplot(grid[0, 2:4]),
+        fig.add_subplot(grid[1, 1:3]),
+    ]
 
-    for tag, (label, _, color, style) in RUNS.items():
+    for tag in HISTORY_TAGS:
+        label, _, color, style = RUNS[tag]
         hist = histories[tag]
         axes[0].plot(hist["budget"], hist["reward"], style, color=color,
                      marker="o", markersize=2, linewidth=1, label=label)
@@ -85,7 +102,7 @@ def main() -> None:
         acc = float(summary[tag]["accuracy_pct"])
         color = seed_colors[tag] if tag in seed_colors else RUNS[tag][2]
         marker = "D" if "seed" in tag or tag == "grpo_k8_beta_004" else "o"
-        axes[2].scatter(kl_tail, acc, s=25, color=color, marker=marker,
+        axes[2].scatter(kl_tail, acc, s=34, color=color, marker=marker,
                         edgecolor="white", linewidth=0.4, zorder=3)
 
     label_tags = [
@@ -101,9 +118,9 @@ def main() -> None:
         "grpo_k8_beta_012": r"$\beta=.12$",
     }
     offsets = {
-        "baseline_k2": (-20, 5), "grpo_k4": (5, -10), "grpo_k8": (5, 8),
-        "rloo_k8_normalized": (5, -12), "grpo_k8_beta_004": (-25, 12),
-        "grpo_k8_beta_012": (-35, -10),
+        "baseline_k2": (-20, 5), "grpo_k4": (8, -12), "grpo_k8": (8, 5),
+        "rloo_k8_normalized": (8, -14), "grpo_k8_beta_004": (8, 16),
+        "grpo_k8_beta_012": (-45, -20),
     }
     for tag in label_tags:
         hist = read_history(tag)
@@ -111,12 +128,13 @@ def main() -> None:
         y = float(summary[tag]["accuracy_pct"])
         axes[2].annotate(labels[tag], (x, y), xytext=offsets[tag],
                          textcoords="offset points", fontsize=8.5)
-    axes[2].set(title="(c) KL is not task quality", xlabel="Mean KL, final 3 logs", ylabel="Full-test accuracy (%)")
+    axes[2].set(title="(c) Similar KL, different accuracy", xlabel="Mean KL, final 3 logs", ylabel="Full-test accuracy (%)")
     axes[2].set_xscale("log")
     axes[2].set_xlim(0.025, 1.8)
+    axes[2].set_ylim(3, 70)
     axes[2].grid(alpha=0.2)
 
-    fig.tight_layout(pad=0.8, w_pad=1.0)
+    fig.subplots_adjust(left=0.08, right=0.98, top=0.96, bottom=0.09)
     fig.savefig(OUT, bbox_inches="tight")
 
 
