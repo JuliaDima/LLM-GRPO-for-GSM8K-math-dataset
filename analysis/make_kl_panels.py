@@ -29,8 +29,10 @@ def read_run(tag: str) -> dict[str, np.ndarray]:
 
 def line(ax, tag, label, color, ls="-", lw=1.5, key="kl", sigma=SIGMA):
     d = read_run(tag)
-    y = gaussian_filter1d(np.nan_to_num(d[key]), sigma=sigma)
-    ax.plot(d["steps"], y, color=color, linestyle=ls, linewidth=lw, label=label)
+    raw = np.nan_to_num(d[key])
+    ax.plot(d["steps"], raw, color=color, linestyle=ls, linewidth=0.5, alpha=0.18)
+    ax.plot(d["steps"], gaussian_filter1d(raw, sigma=sigma),
+            color=color, linestyle=ls, linewidth=lw, label=label)
 
 
 def finish(ax, title, ylabel, xlim, ylim, legend_loc="upper left"):
@@ -58,29 +60,40 @@ def main() -> None:
     fig, axes = plt.subplots(1, 3, figsize=(13.5, 4.0), dpi=220)
     fig.subplots_adjust(left=0.07, right=0.98, top=0.90, bottom=0.14, wspace=0.38)
 
+    C = dict(
+        baseline = "#cccccc",
+        k4       = "#ff7f0e",
+        k8       = "#1f77b4",
+        rloo_k8  = "#2ca02c",
+        rloo_k2  = "#d62728",
+        beta_lo  = "#9467bd",
+        beta_mid = "#1f77b4",
+        beta_hi  = "#17becf",
+    )
+
     # ── (a) Group size — KL ────────────────────────────────────────────────────
     ax = axes[0]
-    line(ax, "baseline_k2", "GRPO  K=2 (baseline)", "#2c2c2c", lw=1.8)
-    line(ax, "grpo_k4",     "GRPO  K=4",            "#C9622F")
-    line(ax, "grpo_k8",     "GRPO  K=8",            "#2E74B5")
+    line(ax, "baseline_k2", "GRPO  K=2 (baseline)", C["baseline"], lw=1.8)
+    line(ax, "grpo_k4",     "GRPO  K=4",            C["k4"])
+    line(ax, "grpo_k8",     "GRPO  K=8",            C["k8"])
     finish(ax, "(a) Group size", r"Train $\mathrm{KL}(\pi_\theta\|\pi_\mathrm{ref})$",
            (0, 3400), (-0.05, 4.2))
 
     # ── (b) Estimator — KL (RLOO K=2 spike) ───────────────────────────────────
     ax = axes[1]
-    line(ax, "baseline_k2",        "GRPO  K=2 (baseline)",  "#2c2c2c", lw=1.8)
-    line(ax, "grpo_k8",            "GRPO  K=8",             "#2E74B5")
-    line(ax, "rloo_k8_normalized", "RLOO  K=8",             "#1E8449")
-    line(ax, "rloo_k2",            "RLOO  K=2 (collapsed)", "#C0392B", ls="--")
+    line(ax, "baseline_k2",        "GRPO  K=2 (baseline)",  C["baseline"], lw=1.8)
+    line(ax, "grpo_k8",            "GRPO  K=8",             C["k8"])
+    line(ax, "rloo_k8_normalized", "RLOO  K=8",             C["rloo_k8"])
+    line(ax, "rloo_k2",            "RLOO  K=2 (collapsed)", C["rloo_k2"], ls="--")
     finish(ax, "(b) Estimator choice", "",
            (0, 3400), (-0.2, 15.5), legend_loc="upper right")
-    ax.axhline(14.507, color="#C0392B", linewidth=0.5, linestyle=":", alpha=0.5)
+    ax.axhline(14.507, color=C["rloo_k2"], linewidth=0.5, linestyle=":", alpha=0.5)
 
     # ── (c) β sweep — reward (showing accuracy payoff) ─────────────────────────
     ax = axes[2]
-    line(ax, "grpo_k8_beta_012", r"$\beta=.12$",            "#9DC3E6", key="reward")
-    line(ax, "grpo_k8",          r"$\beta=.08$  (default)", "#2E74B5", key="reward")
-    line(ax, "grpo_k8_beta_004", r"$\beta=.04$",            "#1A3F6F", key="reward")
+    line(ax, "grpo_k8_beta_012", r"$\beta=.12$",            C["beta_hi"],  key="reward")
+    line(ax, "grpo_k8",          r"$\beta=.08$  (default)", C["beta_mid"], key="reward")
+    line(ax, "grpo_k8_beta_004", r"$\beta=.04$",            C["beta_lo"],  key="reward")
     finish(ax, r"(c) KL penalty $\beta$  (K=8)",
            "Training mean reward",
            (0, 900), (-0.5, 2.5), legend_loc="lower right")

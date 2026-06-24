@@ -15,9 +15,9 @@ OUT = ROOT / "report" / "collapse_diagnostics.png"
 SIGMA = 2.0
 
 RUNS = [
-    ("baseline_k2",  "GRPO K=2 (baseline)", "#2c2c2c", "-",  1.8),
-    ("rloo_k2",      "RLOO K=2 (collapsed)", "#C0392B", "--", 1.5),
-    ("grpo_k8",      "GRPO K=8",             "#2E74B5", "-",  1.5),
+    ("baseline_k2",  "GRPO K=2 (baseline)",  "#cccccc", "-",  1.8),
+    ("rloo_k2",      "RLOO K=2 (collapsed)", "#d62728", "--", 1.5),
+    ("grpo_k8",      "GRPO K=8",             "#1f77b4", "-",  1.5),
 ]
 
 PANELS = [
@@ -56,7 +56,9 @@ def main() -> None:
         for tag, label, color, ls, lw in RUNS:
             d = data[tag]
             steps = d["_step"]
-            y = gaussian_filter1d(np.nan_to_num(d[key]), sigma=SIGMA)
+            raw = np.nan_to_num(d[key])
+            ax.plot(steps, raw, color=color, linestyle=ls, linewidth=0.5, alpha=0.18)
+            y = gaussian_filter1d(raw, sigma=SIGMA)
             ax.plot(steps, y, color=color, linestyle=ls, linewidth=lw, label=label)
         ax.set_title(title, fontsize=10.5, pad=5)
         ax.set_xlabel("Training step", fontsize=9)
@@ -69,7 +71,7 @@ def main() -> None:
         ax.spines["right"].set_visible(False)
         ax.tick_params(labelsize=8.5)
 
-    axes_flat[0].legend(frameon=False, fontsize=8, loc="upper left", handlelength=1.6)
+    axes_flat[0].legend(frameon=False, fontsize=8, loc="upper right", handlelength=1.6)
 
     fig.savefig(OUT, bbox_inches="tight", dpi=220)
     print(f"Saved → {OUT}")
